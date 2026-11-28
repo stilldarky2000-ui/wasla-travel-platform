@@ -228,7 +228,7 @@ export const OwnerTripEditorModal: React.FC<OwnerTripEditorModalProps> = ({
   const [pickup, setPickup] = useState(initialTrip?.pickup.en || 'All Hurghada hotels');
   const [pickupLoc, setPickupLoc] = useState<LocalizedText | undefined>(initialTrip?.pickup);
   const [approvalStatus, setApprovalStatus] = useState<'Approved' | 'Pending' | 'Paused' | 'Rejected'>(
-    initialTrip?.approvalStatus || 'Approved'
+    initialTrip?.approvalStatus || 'Pending'
   );
   const [featured, setFeatured] = useState<boolean>(Boolean(initialTrip?.featured));
   const [outerTransferEnabled, setOuterTransferEnabled] = useState<boolean>(

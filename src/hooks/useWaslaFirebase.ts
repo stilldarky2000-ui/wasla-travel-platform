@@ -15,6 +15,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   limit,
   onSnapshot,
   query,
@@ -69,6 +70,7 @@ import {
   optimizeTripImageDataUrl,
   optimizeTripImagesForStorage,
 } from '../lib/imageOptimization';
+import { keepOnlyFirestoreApprovedTrips } from '../lib/publicTripVisibility';
 
 export type EffectiveRole = 'owner' | 'operations' | 'supplier' | 'none';
 export type HeroFontStyle = 'editorial' | 'modern' | 'clean' | 'luxury' | 'bold' | 'architectural';
@@ -415,7 +417,7 @@ function sanitizeTripForFirestore(trip: Trip, supplierUid?: string): Record<stri
     pickup: sanitizeLocalized(trip.pickup, 160, 'Hurghada hotels'),
     supplierName: safeSupplierName,
     supplierUid: safeSupplierUid,
-    approvalStatus: trip.approvalStatus ?? 'Approved',
+    approvalStatus: trip.approvalStatus ?? 'Pending',
     familyFriendly: Boolean(trip.familyFriendly),
     womenFriendly: Boolean(trip.womenFriendly),
     minChildAge: safeMinChildAge,
@@ -454,7 +456,7 @@ function normalizeRemoteTripImages(trip: Trip, fallbackImages?: string[]): strin
 }
 
 function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
-  if (!remoteTrips || remoteTrips.length === 0) return TRIPS;
+  if (!remoteTrips || remoteTrips.length === 0) return [];
   const starterById = new Map<string, Trip>(TRIPS.map((t) => [t.id, t]));
   const remoteById = new Map<string, Trip>();
 
@@ -481,6 +483,7 @@ function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
       remoteById.set(rt.id, {
         ...starter,
         ...rt,
+        approvalStatus: rt.approvalStatus,
         name: isStaleLuxorStarterCopy ? starter.name : rt.name ?? starter.name,
         duration: isStaleLuxorStarterCopy ? starter.duration : rt.duration ?? starter.duration,
         pickup: isStaleLuxorStarterCopy ? starter.pickup : rt.pickup ?? starter.pickup,
@@ -566,8 +569,12 @@ function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
     }
   }
 
-  const customTrips = Array.from(remoteById.values()).filter((t) => !starterById.has(t.id));
-  const mergedStarters = TRIPS.map((st) => remoteById.get(st.id) || st);
+  // Keep the existing catalog order without restoring absent starter records.
+  const customTrips = Array.from(remoteById.values()).filter((trip) => !starterById.has(trip.id));
+  const mergedStarters = TRIPS.flatMap((starter) => {
+    const remote = remoteById.get(starter.id);
+    return remote ? [remote] : [];
+  });
   return [...customTrips, ...mergedStarters];
 }
 
@@ -854,7 +861,7 @@ export function useWaslaFirebase() {
     heroTheme: 'red-sea',
   });
   const [commissionRate, setCommissionRate] = useState<number>(15);
-  const [trips, setTrips] = useState<Trip[]>(TRIPS);
+  const [trips, setTrips] = useState<Trip[]>([]);
   const [tripsLoading, setTripsLoading] = useState<boolean>(true);
   const [firestoreSeeded, setFirestoreSeeded] = useState<boolean>(false);
   const [ownerInitComplete, setOwnerInitComplete] = useState<boolean>(false);
@@ -875,13 +882,6 @@ export function useWaslaFirebase() {
   const seedingLockRef = useRef(false);
   const bookingsLoadedRef = useRef(false);
   const knownBookingIdsRef = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setTripsLoading(false);
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   // 1. Auth listener & RBAC role lookup
   useEffect(() => {
@@ -1067,14 +1067,13 @@ export function useWaslaFirebase() {
           }
         }
 
-        // Trips Catalog (seed starter catalog even if owner/supplier already added a custom trip)
+        // Initialize an empty catalog as drafts; never restore individual deleted trips.
         let existingTripIds = new Set<string>();
         let shouldSeedStarterTrips = false;
         try {
           const existingTripsSnap = await getDocs(collection(db, 'trips'));
           existingTripsSnap.docs.forEach((d) => existingTripIds.add(d.id));
-          shouldSeedStarterTrips =
-            existingTripsSnap.empty || existingTripIds.size < TRIPS.length;
+          shouldSeedStarterTrips = existingTripsSnap.empty;
         } catch (err) {
           console.warn('Check trips skipped:', err);
         }
@@ -1083,7 +1082,7 @@ export function useWaslaFirebase() {
             if (existingTripIds.has(trip.id)) continue;
             try {
               await setDoc(doc(db, 'trips', trip.id), {
-                ...sanitizeTripForFirestore({ ...trip, approvalStatus: 'Approved' }),
+                ...sanitizeTripForFirestore({ ...trip, approvalStatus: 'Pending' }),
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               });
@@ -1281,6 +1280,9 @@ export function useWaslaFirebase() {
 
   // 4. Live Firestore Subscriptions (Public Approved Trips + Role-Scoped Staff Data)
   useEffect(() => {
+    // A new auth scope must not reuse a previous staff/public catalog while loading.
+    setTrips([]);
+    setTripsLoading(true);
     if (!authReady) return;
     if (effectiveRole === 'owner' && !ownerInitComplete) return;
 
@@ -1291,14 +1293,13 @@ export function useWaslaFirebase() {
         onSnapshot(
           collection(db, 'trips'),
           (snap) => {
-            if (!snap.empty) {
-              setFirestoreSeeded(true);
-              setTrips(mergeTripsWithStarterCatalog(snap.docs.map((d) => d.data() as Trip)));
-            }
+            if (!snap.empty) setFirestoreSeeded(true);
+            setTrips(mergeTripsWithStarterCatalog(snap.docs.map((d) => ({ ...d.data(), id: d.id } as Trip))));
             setTripsLoading(false);
           },
           (err) => {
             console.warn('Trips listener warning:', err);
+            setTrips([]);
             setTripsLoading(false);
           }
         )
@@ -1503,19 +1504,27 @@ export function useWaslaFirebase() {
         );
       }
     } else if (effectiveRole === 'supplier' && user) {
+      let approvedTrips: Trip[] = [];
+      let ownTrips: Trip[] = [];
+      const publishSupplierCatalog = () => {
+        const ownIds = new Set(ownTrips.map((trip) => trip.id));
+        setTrips(mergeTripsWithStarterCatalog([
+          ...approvedTrips.filter((trip) => !ownIds.has(trip.id)),
+          ...ownTrips,
+        ]));
+      };
       unsubscribers.push(
         onSnapshot(
           query(collection(db, 'trips'), where('approvalStatus', '==', 'Approved')),
           (approvedSnap) => {
-            const approvedList = approvedSnap.docs.map((d) => d.data() as Trip);
-            setTrips((prev) => {
-              const mine = prev.filter((t) => t.supplierUid === user.uid && t.approvalStatus !== 'Approved');
-              return mergeTripsWithStarterCatalog([...mine, ...approvedList]);
-            });
+            approvedTrips = approvedSnap.docs.map((d) => ({ ...d.data(), id: d.id } as Trip));
+            publishSupplierCatalog();
             setTripsLoading(false);
           },
           (err) => {
             console.warn('Supplier approved trips warning:', err);
+            approvedTrips = [];
+            publishSupplierCatalog();
             setTripsLoading(false);
           }
         )
@@ -1525,17 +1534,17 @@ export function useWaslaFirebase() {
         onSnapshot(
           query(collection(db, 'trips'), where('supplierUid', '==', user.uid)),
           (mySnap) => {
-            const myList = mySnap.docs.map((d) => {
-              const rawTrip = d.data() as Trip;
+            ownTrips = mySnap.docs.map((d) => {
+              const rawTrip = { ...d.data(), id: d.id } as Trip;
               return { ...rawTrip, images: normalizeRemoteTripImages(rawTrip) };
             });
-            setTrips((prev) => {
-              const myIds = new Set(myList.map((m) => m.id));
-              const others = prev.filter((p) => !myIds.has(p.id));
-              return [...myList, ...others];
-            });
+            publishSupplierCatalog();
           },
-          (err) => console.warn('Supplier my trips warning:', err)
+          (err) => {
+            console.warn('Supplier my trips warning:', err);
+            ownTrips = [];
+            publishSupplierCatalog();
+          }
         )
       );
 
@@ -1606,7 +1615,7 @@ export function useWaslaFirebase() {
       // Public Customer Storefront: read ONLY Approved trips (reviews are local, below)
       // One-time fetch (not a live listener): public visitors load the
       // approved catalog once per visit to conserve the free Firestore
-      // read quota. The displayed catalog and layout are unchanged.
+      // read quota. Require a server response so cached approvals cannot revive trips.
       // The active guard stops a late public result from overwriting the
       // staff catalog if the visitor signs in while the fetch is in flight.
       let publicFetchActive = true;
@@ -1615,16 +1624,16 @@ export function useWaslaFirebase() {
       });
       void (async () => {
         try {
-          const snap = await getDocs(
+          const snap = await getDocsFromServer(
             query(collection(db, 'trips'), where('approvalStatus', '==', 'Approved'))
           );
           if (!publicFetchActive) return;
-          if (!snap.empty) {
-            setFirestoreSeeded(true);
-            setTrips(mergeTripsWithStarterCatalog(snap.docs.map((d) => d.data() as Trip)));
-          }
+          const remoteTrips = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Trip));
+          if (!snap.empty) setFirestoreSeeded(true);
+          const enrichedTrips = mergeTripsWithStarterCatalog(remoteTrips);
+          setTrips(keepOnlyFirestoreApprovedTrips(remoteTrips, enrichedTrips));
         } catch {
-          // Keep default starter catalog visible if database isn't initialized yet
+          if (publicFetchActive) setTrips([]);
         } finally {
           if (publicFetchActive) setTripsLoading(false);
         }
@@ -2140,8 +2149,7 @@ export function useWaslaFirebase() {
 
   const addSupplierTripInDb = useCallback(
     async (trip: Trip) => {
-      const forcedStatus: Trip['approvalStatus'] =
-        effectiveRole === 'owner' ? trip.approvalStatus || 'Approved' : 'Pending';
+      const forcedStatus: Trip['approvalStatus'] = 'Pending';
       const optimizedImages = await optimizeTripImagesForStorage(trip.images || []);
       const normalizedTrip: Trip = {
         ...trip,

@@ -1,3 +1,4 @@
+import { PAYMENT_POLICY_COPY } from '../../data/bookingPolicyCopy';
 import { ConversationWorkspace } from '../conversations/ConversationPanel';
 import { createBookingReference } from '../../lib/bookingReference';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -194,8 +195,8 @@ function buildDispatchEmailTemplate(
         ? `استلام طلب حجزك ${b.id}، ${b.tripTitle}`
         : `Booking Request Received (${b.id}), ${b.tripTitle}`,
       body: guestIsAr
-        ? `مرحباً ${b.guestName}،\n\nشكرًا لحجزك مع وصلة ترافيل. استلمنا طلب حجزك رقم ${b.id} لرحلة "${b.tripTitle}" بتاريخ ${b.date} (${b.adults} بالغين${b.children > 0 ? ` + ${b.children} أطفال` : ''}${(b.infants ?? 0) > 0 ? ` + ${b.infants} رضع` : ''}).\n\nنقوم حالياً بمراجعة الإتاحة وتحديد موعد البيك أب الدقيق لفندقك (${b.hotel})، وسنرسل لك التأكيد النهائي وتذكرة الصعود قريباً.\n\nمع التحية،\nفريق عمليات وصلة ترافيل`
-        : `Dear ${b.guestName},\n\nThank you for choosing Wasla Travel. We have received your booking request (${b.id}) for "${b.tripTitle}" on ${b.date} (${b.adults} Adults${b.children > 0 ? `, ${b.children} Children` : ''}${(b.infants ?? 0) > 0 ? `, ${b.infants} Infants` : ''}).\n\nOur Reservations & Dispatch team is verifying seat availability and assigning your exact pickup time from ${b.hotel}. Your final Digital Boarding Voucher will unlock as soon as confirmed.\n\nWarm regards,\nWasla Travel Operations Desk`,
+        ? `مرحباً ${b.guestName}،\n\nشكرًا لحجزك مع وصلة ترافيل. استلمنا طلب حجزك رقم ${b.id} لرحلة "${b.tripTitle}" بتاريخ ${b.date} (${b.adults} بالغين${b.children > 0 ? ` + ${b.children} أطفال` : ''}${(b.infants ?? 0) > 0 ? ` + ${b.infants} رضع` : ''}).\n\nنقوم حالياً بمراجعة الإتاحة والسعر يدويًا وتحديد موعد البيك أب الدقيق لفندقك (${b.hotel})، وسنرسل لك التأكيد النهائي وتذكرة الصعود قريباً.\n\nمع التحية،\nفريق عمليات وصلة ترافيل`
+        : `Dear ${b.guestName},\n\nThank you for choosing Wasla Travel. We have received your booking request (${b.id}) for "${b.tripTitle}" on ${b.date} (${b.adults} Adults${b.children > 0 ? `, ${b.children} Children` : ''}${(b.infants ?? 0) > 0 ? `, ${b.infants} Infants` : ''}).\n\nOur Reservations & Dispatch team is manually verifying seat availability and price before confirmation and assigning your exact pickup time from ${b.hotel}. Your final Digital Boarding Voucher will unlock as soon as confirmed.\n\nWarm regards,\nWasla Travel Operations Desk`,
     };
   }
 
@@ -206,8 +207,8 @@ function buildDispatchEmailTemplate(
         ? `تأكيد الإتاحة وخيارات الدفع، حجز ${b.id} (€${b.grossEur})`
         : `Availability Confirmed & Payment Options, ${b.id} (€${b.grossEur})`,
       body: guestIsAr
-        ? `مرحباً ${b.guestName}،\n\nيسعدنا إبلاغك بتأكيد الإتاحة لرحلتك "${b.tripTitle}" (${b.id}) بتاريخ ${b.date}.\n\n• إجمالي المبلغ: €${b.grossEur}\n• طريقة الدفع الحالية: ${b.paymentStatus}\n• العملات المقبولة عند الدفع كاش: يورو (EUR) أو دولار (USD) أو جنيه مصري (EGP)\n\nيمكنك السداد كاش عند الاستلام من الفندق بأي عملة تفضلها، أو الرد علينا إذا كنت تفضل الدفع أونلاين عبر رابط دفع رسمي.\n\nمع التحية،\nفريق عمليات وصلة ترافيل`
-        : `Dear ${b.guestName},\n\nWe are pleased to confirm seat availability for "${b.tripTitle}" (${b.id}) on ${b.date}.\n\n• Total Amount: €${b.grossEur}\n• Registered Payment Method: ${b.paymentStatus}\n• Accepted Currencies for Cash on Pickup: EUR, USD, or EGP\n\nYou may pay Cash on pickup in EUR, USD, or EGP, or reply to this message if you would like us to send an official online payment link.\n\nWarm regards,\nWasla Travel Operations Desk`,
+        ? `مرحباً ${b.guestName}،\n\nيسعدنا إبلاغك بتأكيد الإتاحة لرحلتك "${b.tripTitle}" (${b.id}) بتاريخ ${b.date}.\n\n• إجمالي المبلغ: €${b.grossEur}\n• طريقة الدفع الحالية: ${b.paymentStatus}\n• العملات المقبولة عند الدفع كاش: يورو (EUR) أو دولار (USD) أو جنيه مصري (EGP)\n\n${PAYMENT_POLICY_COPY.ar}\n\nمع التحية،\nفريق عمليات وصلة ترافيل`
+        : `Dear ${b.guestName},\n\nWe are pleased to confirm seat availability for "${b.tripTitle}" (${b.id}) on ${b.date}.\n\n• Total Amount: €${b.grossEur}\n• Registered Payment Method: ${b.paymentStatus}\n• Accepted Currencies for Cash on Pickup: EUR, USD, or EGP\n\n${PAYMENT_POLICY_COPY.en}\n\nWarm regards,\nWasla Travel Operations Desk`,
     };
   }
 

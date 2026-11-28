@@ -1,3 +1,4 @@
+import { PAYMENT_POLICY_COPY } from '../data/bookingPolicyCopy';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, MessageCircle, X } from 'lucide-react';
 import { DestinationRegion, SITE_CONFIG, tText } from '../data/marketplaceData';
@@ -326,11 +327,7 @@ export const CustomTripModal: React.FC<CustomTripModalProps> = ({
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="rounded-xl border border-[#FED7AA] bg-[#FFF7ED] px-3.5 py-2.5 text-xs text-[#9A3412]">
                 {tText(
-                  {
-                    en: 'Custom Quote · Zero upfront payment. Operations confirms your tailored route & price before you pay (cash on pickup, or ask us and we will send you a payment link).',
-                    ar: 'عرض سعر مخصص · بدون أي دفع مسبق. يرسل لك فريق العمليات السعر النهائي والتفاصيل قبل الدفع (كاش عند الاستلام، أو اطلب منا وسنرسل لك رابط دفع).',
-                    de: 'Individuelles Angebot · Keine Vorauszahlung. Sie erhalten erst ein transparentes Angebot (Bar bei Abholung, oder fragen Sie uns und wir senden Ihnen einen Zahlungslink).',
-                  },
+                  PAYMENT_POLICY_COPY,
                   lang
                 )}
               </div>

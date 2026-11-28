@@ -814,12 +814,12 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
 
   const sortedModerationTrips = useMemo(() => {
     const rank = (status?: Trip['approvalStatus']) =>
-      status === 'Pending' ? 0 : status === 'Paused' ? 1 : status === 'Rejected' ? 2 : 3;
+      !status || status === 'Pending' ? 0 : status === 'Paused' ? 1 : status === 'Rejected' ? 2 : 3;
     return [...trips].sort((a, b) => rank(a.approvalStatus) - rank(b.approvalStatus));
   }, [trips]);
 
   const pendingTripsCount = useMemo(
-    () => trips.filter((t) => t.approvalStatus === 'Pending').length,
+    () => trips.filter((t) => !t.approvalStatus || t.approvalStatus === 'Pending').length,
     [trips]
   );
 
@@ -1395,7 +1395,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
 
   const filteredCatalogTrips = useMemo(() => {
     if (tripStatusFilter === 'all') return sortedModerationTrips;
-    return sortedModerationTrips.filter((t) => (t.approvalStatus || 'Approved') === tripStatusFilter);
+    return sortedModerationTrips.filter((t) => (t.approvalStatus || 'Pending') === tripStatusFilter);
   }, [sortedModerationTrips, tripStatusFilter]);
 
   const companySnapshot = useMemo(
@@ -1403,7 +1403,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
       brand: SITE_CONFIG.domain,
       commissionRatePercent: commissionRate,
       financials,
-      totalTripsLive: trips.length,
+      totalTripsLive: trips.filter((trip) => trip.approvalStatus === 'Approved').length,
       newsletterSubscribers: newsletterEmails.length,
       airTicketsRoadmapEnabled: airTicketsEnabled,
       pendingBookings: companyRadar.pendingBookings.map((b) => ({
@@ -1947,7 +1947,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   const liveWhatsappDisplay = publicSettings?.whatsappDisplay || SITE_CONFIG.whatsappDisplay;
   const liveWhatsappDigits = normalizeWhatsAppDigits(publicSettings?.whatsappNumber || SITE_CONFIG.whatsappNumber);
   const liveContactEmail = publicSettings?.email || SITE_CONFIG.email;
-  const liveTripsCount = trips.filter((t) => !t.approvalStatus || t.approvalStatus === 'Approved').length;
+  const liveTripsCount = trips.filter((t) => t.approvalStatus === 'Approved').length;
   const activeSuppliersCount = suppliers.filter((s) => s.status === 'Active').length;
   const pendingSuppliersCount = suppliers.filter((s) => s.status === 'Pending').length;
 
@@ -2597,7 +2597,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                 ) : (
                   <div className="divide-y divide-[#E2E8F0]">
                     {filteredCatalogTrips.map((trip) => {
-                      const status = trip.approvalStatus || 'Approved';
+                      const status = trip.approvalStatus || 'Pending';
                       const isConfirmingDelete = confirmDeleteTripId === trip.id;
                       return (
                         <div

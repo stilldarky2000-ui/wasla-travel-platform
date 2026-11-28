@@ -1,3 +1,4 @@
+import { PAYMENT_POLICY_COPY, CANCELLATION_POLICY_COPY, CANCELLATION_SUMMARY_COPY, PAYMENT_SUMMARY_COPY } from './bookingPolicyCopy';
 import { EU_TRANSLATIONS, LANGUAGE_OPTIONS } from './euLocales';
 import { GLOBAL_TRANSLATIONS } from './globalLocales';
 
@@ -201,7 +202,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     heroTitleLine1: 'Hurghada excursions in small groups,',
     heroTitleLine2: 'booked without the guesswork.',
     heroLede:
-      'Boat trips, desert safaris and Luxor days with hand-picked local operators, confirmed personally by the owner. Nothing to pay today; you pay cash when we pick you up.',
+      'Boat trips, desert safaris and Luxor days with hand-picked local operators, confirmed personally by the owner. Payment follows manual availability and price confirmation; a 10% deposit is required for Cairo, Luxor and speedboat trips.',
     searchDestinationLabel: 'Destination',
     searchActivityLabel: 'Activity',
     searchDateLabel: 'Date',
@@ -229,7 +230,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     sectionAllTrips: 'All trips',
     sectionAllTripsSub: 'Browse every itinerary side by side and inspect images, ratings, and family options before booking.',
     bookNow: 'Reserve your spot',
-    bookNowMicrocopy: 'Nothing to pay today. Cash on pickup.',
+    bookNowMicrocopy: PAYMENT_SUMMARY_COPY.en,
     familyFriendly: 'Family friendly',
     womenFriendly: 'Women friendly',
     minChildAge: 'Min child age',
@@ -255,11 +256,11 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
       },
       pay: {
         title: 'Pay in cash on pickup',
-        desc: "Cash on pickup is the standard, if you'd rather pay in advance, just ask us and we'll send you a payment link.",
+        desc: PAYMENT_POLICY_COPY.en,
       },
       cancel: {
         title: 'Free cancellation up to 24 hours before the trip',
-        desc: 'Cancellations within 24 hours of the start time are charged at the full trip price.',
+        desc: CANCELLATION_SUMMARY_COPY.en,
       },
       whatsapp: {
         title: 'WhatsApp support',
@@ -291,7 +292,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     modalChildPolicy: 'Family & women support',
     modalWholeEuro: 'Whole-euro price',
     modalPerAdult: 'per adult',
-    modalPayAfter: 'Pay in cash on pickup',
+    modalPayAfter: PAYMENT_SUMMARY_COPY.en,
     modalDateLabel: 'Preferred trip date',
     modalAdults: 'Adults',
     modalChildren: 'Children',
@@ -308,7 +309,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     modalNotesPlaceholder: 'Optional, e.g. 7-year-old beginner swimmer',
     modalEstTotal: 'Estimated total',
     modalSubmitBooking: 'Confirm Booking Request',
-    modalNoBotNote: 'Free cancellation up to 24 hours before the trip start time shown on your booking. Cancellations within 24 hours of the start time are charged at the full trip price. On the Marsa Alam trips, marine park permits are arranged in advance and are not refundable once issued. No instant bot charges.',
+    modalNoBotNote: CANCELLATION_POLICY_COPY.en,
     modalValidationErr: 'Please enter your name, hotel location, WhatsApp number, and a valid email address.',
     modalConfirmedBadge: 'Request received',
     modalConfirmedTitle: 'Operator checking availability',
@@ -374,7 +375,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     heroTitleLine1: 'رحلات الغردقة بمجموعات صغيرة،',
     heroTitleLine2: 'محجوزة بدون أي حيرة.',
     heroLede:
-      'رحلات بحرية وسفاري صحراوية وأيام في الأقصر مع مشغلين محليين مختارين بعناية، بيأكدها المالك بنفسه. لا دفع اليوم، والدفع كاش عند الاستلام.',
+      'رحلات بحرية وسفاري صحراوية وأيام في الأقصر مع مشغلين محليين مختارين بعناية، بيأكدها المالك بنفسه. الدفع بعد التأكيد اليدوي للتوفر والسعر؛ عربون 10% للقاهرة والأقصر والسبيد بوت.',
     searchDestinationLabel: 'الوجهة',
     searchActivityLabel: 'النشاط',
     searchDateLabel: 'التاريخ',
@@ -402,7 +403,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     sectionAllTrips: 'كل الرحلات',
     sectionAllTripsSub: 'استعرض جميع البرامج جنباً إلى جنب وشاهد الصور والتقييمات وخيارات العائلة قبل الحجز.',
     bookNow: 'احجز مكانك',
-    bookNowMicrocopy: 'لا دفع اليوم. الدفع كاش عند الاستلام.',
+    bookNowMicrocopy: PAYMENT_SUMMARY_COPY.ar,
     familyFriendly: 'مناسب للعائلات',
     womenFriendly: 'مناسب ومدعوم للنساء',
     minChildAge: 'أدنى عمر للأطفال',
@@ -428,11 +429,11 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
       },
       pay: {
         title: 'الدفع نقداً عند الاستلام',
-        desc: 'الدفع نقداً عند الاستلام هو المعتاد، وإذا كنت تفضل الدفع مسبقاً، فقط اطلب منا وسنرسل لك رابط دفع.',
+        desc: PAYMENT_POLICY_COPY.ar,
       },
       cancel: {
         title: 'إلغاء مجاني حتى 24 ساعة قبل الرحلة',
-        desc: 'الإلغاء خلال آخر 24 ساعة قبل البداية يُحسب بسعر الرحلة الكامل.',
+        desc: CANCELLATION_SUMMARY_COPY.ar,
       },
       whatsapp: {
         title: 'دعم مباشر عبر واتساب',
@@ -464,7 +465,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     modalChildPolicy: 'دعم العائلات والنساء',
     modalWholeEuro: 'السعر باليورو الصحيح',
     modalPerAdult: 'للبالغ',
-    modalPayAfter: 'الدفع نقداً عند الاستلام',
+    modalPayAfter: PAYMENT_SUMMARY_COPY.ar,
     modalDateLabel: 'تاريخ الرحلة المفضل',
     modalAdults: 'البالغون',
     modalChildren: 'الأطفال',
@@ -481,7 +482,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     modalNotesPlaceholder: 'اختياري، مثال: طفل بعمر 7 سنوات',
     modalEstTotal: 'الإجمالي التقديري',
     modalSubmitBooking: 'إرسال طلب الحجز',
-    modalNoBotNote: 'إلغاء مجاني حتى 24 ساعة قبل موعد بداية الرحلة المكتوب في حجزك. الإلغاء خلال آخر 24 ساعة قبل البداية يُحسب بسعر الرحلة الكامل. في رحلات مرسى علم، تصاريح المحمية البحرية تُجهَّز مقدمًا ولا تُسترد بعد إصدارها. لا يتم خصم أي مبلغ قبل التأكيد.',
+    modalNoBotNote: CANCELLATION_POLICY_COPY.ar,
     modalValidationErr: 'يرجى إدخال الاسم واسم الفندق ورقم الواتساب والبريد الإلكتروني.',
     modalConfirmedBadge: 'تم استلام الطلب',
     modalConfirmedTitle: 'المشغل يراجع التوافر الآن',
@@ -547,7 +548,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     heroTitleLine1: 'Hurghada Ausflüge in kleinen Gruppen,',
     heroTitleLine2: 'gebucht ohne Rätselraten.',
     heroLede:
-      'Bootstouren, Wüstensafaris und Luxor-Tage mit handverlesenen lokalen Veranstaltern, vom Inhaber persönlich bestätigt. Heute zahlen Sie nichts; die Barzahlung erfolgt bei der Abholung.',
+      'Bootstouren, Wüstensafaris und Luxor-Tage mit handverlesenen lokalen Veranstaltern, vom Inhaber persönlich bestätigt. Die Zahlung folgt nach manueller Verfügbarkeits- und Preisbestätigung; für Kairo, Luxor und Schnellboottouren sind 10 % Anzahlung erforderlich.',
     searchDestinationLabel: 'Reiseziel',
     searchActivityLabel: 'Aktivität',
     searchDateLabel: 'Datum',
@@ -575,7 +576,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     sectionAllTrips: 'Alle Touren',
     sectionAllTripsSub: 'Vergleichen Sie alle Touren direkt nebeneinander inklusive Bildern, Bewertungen und Familieninfos.',
     bookNow: 'Platz reservieren',
-    bookNowMicrocopy: 'Heute nichts zu bezahlen. Barzahlung bei Abholung.',
+    bookNowMicrocopy: PAYMENT_SUMMARY_COPY.de,
     familyFriendly: 'Familienfreundlich',
     womenFriendly: 'Frauenfreundlich',
     minChildAge: 'Mindestalter',
@@ -601,11 +602,11 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
       },
       pay: {
         title: 'Barzahlung bei Abholung',
-        desc: 'Barzahlung bei Abholung ist der Standard, wenn Sie lieber vorab zahlen möchten, fragen Sie uns einfach und wir senden Ihnen einen Zahlungslink.',
+        desc: PAYMENT_POLICY_COPY.de,
       },
       cancel: {
         title: 'Kostenlose Stornierung bis 24 Stunden vor der Tour',
-        desc: 'Bei einer Stornierung innerhalb von 24 Stunden vor der Startzeit wird der volle Tourpreis berechnet.',
+        desc: CANCELLATION_SUMMARY_COPY.de,
       },
       whatsapp: {
         title: 'WhatsApp-Support',
@@ -637,7 +638,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     modalChildPolicy: 'Familien- & Frauenhinweis',
     modalWholeEuro: 'Glatter Euro-Preis',
     modalPerAdult: 'pro Erwachsenem',
-    modalPayAfter: 'Barzahlung bei Abholung',
+    modalPayAfter: PAYMENT_SUMMARY_COPY.de,
     modalDateLabel: 'Wunschdatum',
     modalAdults: 'Erwachsene',
     modalChildren: 'Kinder',
@@ -654,7 +655,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     modalNotesPlaceholder: 'Optional, z.B. 7-jähriges Kind',
     modalEstTotal: 'Geschätzter Gesamtpreis',
     modalSubmitBooking: 'Buchungsanfrage senden',
-    modalNoBotNote: 'Kostenlose Stornierung bis 24 Stunden vor der auf Ihrer Buchung angegebenen Startzeit der Tour. Bei einer Stornierung innerhalb von 24 Stunden vor der Startzeit wird der volle Tourpreis berechnet. Bei den Touren nach Marsa Alam gilt: Genehmigungen für den Meerespark werden im Voraus beschafft und sind nach Ausstellung nicht erstattungsfähig. Keine Sofortabbuchung.',
+    modalNoBotNote: CANCELLATION_POLICY_COPY.de,
     modalValidationErr: 'Bitte geben Sie Namen, Hotel, WhatsApp-Nummer und eine gültige E-Mail an.',
     modalConfirmedBadge: 'Anfrage eingegangen',
     modalConfirmedTitle: 'Anbieter prüft Verfügbarkeit',

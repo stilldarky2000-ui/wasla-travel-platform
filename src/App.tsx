@@ -73,7 +73,6 @@ import {
   MomentItem,
   SITE_CONFIG,
   TOP_LINK_COLUMNS,
-  TRIPS,
   Trip,
   doesTripRunInDateRange,
   normalizeSearchDateRange,
@@ -92,6 +91,7 @@ import {
 } from './hooks/useBookingReviewVerification';
 import { useScrollReveal } from './hooks/useScrollReveal';
 import { EffectiveRole, useWaslaFirebase } from './hooks/useWaslaFirebase';
+import { isTripApprovedForStorefront } from './lib/publicTripVisibility';
 import {
   getNotificationSupportStatus,
   requestDesktopAlertPermission,
@@ -279,6 +279,21 @@ export default function App() {
     testBookingAlert,
   } = useWaslaFirebase();
 
+  const pausedSupplierNames = useMemo(
+    () => new Set(suppliers.filter((s) => s.status === 'Paused').map((s) => s.name)),
+    [suppliers]
+  );
+
+  const liveTrips = useMemo(
+    () =>
+      trips.filter(
+        (trip) =>
+          isTripApprovedForStorefront(trip) && !pausedSupplierNames.has(trip.supplierName)
+      ),
+    [trips, pausedSupplierNames]
+  );
+  const liveTripsById = useMemo(() => new Map(liveTrips.map((trip) => [trip.id, trip])), [liveTrips]);
+
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const tomorrowIso = useMemo(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10), []);
 
@@ -288,8 +303,11 @@ export default function App() {
   // Single optional trip date ('' = "Any date", no date filtering)
   const [searchTripDate, setSearchTripDate] = useState('');
   const [mobileHeroSearchOpen, setMobileHeroSearchOpen] = useState(false);
-  const [selectedExplorerTripId, setSelectedExplorerTripId] = useState<string>(TRIPS[0].id);
-  const [activeDetailTrip, setActiveDetailTrip] = useState<Trip | null>(null);
+  const [selectedExplorerTripId, setSelectedExplorerTripId] = useState<string>('');
+  const [detailTripCandidate, setActiveDetailTrip] = useState<Trip | null>(null);
+  const activeDetailTrip = detailTripCandidate
+    ? liveTripsById.get(detailTripCandidate.id) ?? null
+    : null;
   const [favoriteTripIds, setFavoriteTripIds] = useState<string[]>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -345,10 +363,16 @@ export default function App() {
   const [initialTrackBookingId, setInitialTrackBookingId] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [portalAuthOpen, setPortalAuthOpen] = useState(false);
-  const [directReviewContext, setDirectReviewContext] = useState<{
+  const [reviewContextCandidate, setDirectReviewContext] = useState<{
     trip: Trip;
     bookingId: string;
   } | null>(null);
+  const reviewTrip = reviewContextCandidate
+    ? liveTripsById.get(reviewContextCandidate.trip.id)
+    : undefined;
+  const directReviewContext = reviewContextCandidate && reviewTrip
+    ? { ...reviewContextCandidate, trip: reviewTrip }
+    : null;
   const [notifPerm, setNotifPerm] = useState(getNotificationSupportStatus());
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
@@ -358,7 +382,9 @@ export default function App() {
   }, []);
 
   const openTripDetail = useCallback((tripToOpen: Trip) => {
-    setActiveDetailTrip(tripToOpen);
+    const publishedTrip = liveTripsById.get(tripToOpen.id);
+    if (!publishedTrip) return;
+    setActiveDetailTrip(publishedTrip);
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
       if (nextUrl.searchParams.get('trip') !== tripToOpen.id) {
@@ -371,7 +397,7 @@ export default function App() {
         );
       }
     }
-  }, []);
+  }, [liveTripsById]);
 
   const closeTripDetail = useCallback(() => {
     setActiveDetailTrip(null);
@@ -389,22 +415,16 @@ export default function App() {
     }
   }, []);
 
-  // Sync browser Back/Forward navigation with active trip detail view
+  // Remove stale modal state as soon as a listing is withdrawn or its supplier pauses.
+  // The derived values above also block rendering before this effect runs.
   useEffect(() => {
-    const onPopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const tripId = params.get('trip');
-      if (!tripId) {
-        setActiveDetailTrip(null);
-      } else {
-        const catalog = trips.length > 0 ? trips : TRIPS;
-        const found = catalog.find((tr) => tr.id === tripId);
-        if (found) setActiveDetailTrip(found);
-      }
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [trips]);
+    if (detailTripCandidate && !liveTripsById.has(detailTripCandidate.id)) {
+      closeTripDetail();
+    }
+    if (reviewContextCandidate && !liveTripsById.has(reviewContextCandidate.trip.id)) {
+      setDirectReviewContext(null);
+    }
+  }, [detailTripCandidate, reviewContextCandidate, liveTripsById, closeTripDetail]);
 
   // Dynamic document title & TouristTrip JSON-LD when inspecting an excursion
   useEffect(() => {
@@ -477,20 +497,19 @@ export default function App() {
   );
 
   const handleOpenVerifiedReview = useCallback((reviewTrip: Trip, rawBookingId?: string) => {
+    const publishedTrip = liveTripsById.get(reviewTrip.id);
+    if (!publishedTrip) return;
     const cleanId = sanitizeBookingId(rawBookingId);
-    setDirectReviewContext({ trip: reviewTrip, bookingId: cleanId });
-  }, []);
+    setDirectReviewContext({ trip: publishedTrip, bookingId: cleanId });
+  }, [liveTripsById]);
 
   useEffect(() => {
-    let cancelled = false;
     const params = new URLSearchParams(window.location.search);
     const dest = params.get('destination') as DestinationRegion | null;
     const act = params.get('activity') as ActivityCategoryId | null;
     const startParam = params.get('startDate');
     const endParam = params.get('endDate');
     const dateParam = params.get('date');
-    const tripParam = params.get('trip');
-    const reviewParam = sanitizeBookingId(params.get('review') || params.get('bookingId'));
     const trackParam = sanitizeBookingId(
       params.get('track') || params.get('voucher') || params.get('booking')
     );
@@ -504,27 +523,6 @@ export default function App() {
       setTrackBookingOpen(true);
     }
 
-    const catalog = liveTrips.length > 0 ? liveTrips : TRIPS;
-
-    if (tripParam) {
-      const sharedTrip =
-        catalog.find((tr) => tr.id === tripParam) || TRIPS.find((tr) => tr.id === tripParam);
-      if (sharedTrip) {
-        setSelectedExplorerTripId(sharedTrip.id);
-        if (reviewParam) {
-          handleOpenVerifiedReview(sharedTrip, reviewParam);
-        } else {
-          setActiveDetailTrip(sharedTrip);
-        }
-      }
-    } else if (reviewParam) {
-      void resolveBookingReviewTarget(reviewParam, catalog, bookingStatusById).then((resolved) => {
-        if (cancelled || !resolved) return;
-        setSelectedExplorerTripId(resolved.trip.id);
-        handleOpenVerifiedReview(resolved.trip, resolved.bookingId);
-      });
-    }
-
     if (dest && ['Hurghada', 'Marsa Alam', 'Luxor', 'Cairo'].includes(dest)) {
       setSearchDestination(dest);
     }
@@ -536,29 +534,58 @@ export default function App() {
     }
     // Single trip date: prefer the `date` param; legacy `startDate`/`endDate`
     // params collapse to their first valid day so old shared links still work.
-    let resolvedDate = '';
     const singleDateParam = dateParam || startParam || endParam;
     if (singleDateParam) {
       const norm = normalizeSearchDateRange(singleDateParam, singleDateParam);
       if (norm.startDate) {
-        resolvedDate = norm.startDate;
         setSearchTripDate(norm.startDate);
       }
     }
-    if (dest || act || resolvedDate) {
-      const match = TRIPS.find(
-        (tr) =>
-          (!dest || tr.destination === dest) &&
-          (!act || tr.category === act) &&
-          (!resolvedDate || doesTripRunInDateRange(tr, resolvedDate, resolvedDate))
-      );
-      if (match) setSelectedExplorerTripId(match.id);
-    }
+  }, []);
 
+  // Direct links wait for the remote publication state; bundled starter data is
+  // never a fallback when a trip is missing, pending, paused or rejected.
+  useEffect(() => {
+    if (tripsLoading) return;
+    let cancelled = false;
+    let navigationVersion = 0;
+    const resolveLinkedTrip = () => {
+      const version = ++navigationVersion;
+      const params = new URLSearchParams(window.location.search);
+      const tripParam = params.get('trip');
+      const reviewParam = sanitizeBookingId(params.get('review') || params.get('bookingId'));
+
+      if (tripParam) {
+        const sharedTrip = liveTripsById.get(tripParam);
+        if (sharedTrip) {
+          setSelectedExplorerTripId(sharedTrip.id);
+          if (reviewParam) {
+            handleOpenVerifiedReview(sharedTrip, reviewParam);
+          } else {
+            setActiveDetailTrip(sharedTrip);
+          }
+        }
+      } else if (reviewParam) {
+        void resolveBookingReviewTarget(reviewParam, liveTrips, bookingStatusById).then((resolved) => {
+          if (cancelled || version !== navigationVersion || !resolved) return;
+          setSelectedExplorerTripId(resolved.trip.id);
+          handleOpenVerifiedReview(resolved.trip, resolved.bookingId);
+        });
+      }
+    };
+    const onPopState = () => {
+      setActiveDetailTrip(null);
+      setDirectReviewContext(null);
+      resolveLinkedTrip();
+    };
+
+    resolveLinkedTrip();
+    window.addEventListener('popstate', onPopState);
     return () => {
       cancelled = true;
+      window.removeEventListener('popstate', onPopState);
     };
-  }, []);
+  }, [tripsLoading, liveTrips, liveTripsById, bookingStatusById, handleOpenVerifiedReview]);
 
   // Enforce strict RBAC boundaries on active workspace
   useEffect(() => {
@@ -659,25 +686,12 @@ export default function App() {
     };
   }, []);
 
-  const pausedSupplierNames = useMemo(
-    () => new Set(suppliers.filter((s) => s.status === 'Paused').map((s) => s.name)),
-    [suppliers]
-  );
-
-  const liveTrips = useMemo(
-    () =>
-      trips.filter(
-        (tr) =>
-          !pausedSupplierNames.has(tr.supplierName) &&
-          (!tr.approvalStatus || tr.approvalStatus === 'Approved')
-      ),
-    [trips, pausedSupplierNames]
-  );
-
   const mergedMoments = useMemo<MomentItem[]>(() => {
-    const approved = tripReviews.filter((r) => r.approvalStatus === 'Approved');
+    const approved = tripReviews.filter(
+      (review) => review.approvalStatus === 'Approved' && liveTripsById.has(review.tripId)
+    );
     const reviewToMoment = (rev: (typeof approved)[number], hasGuestPhoto: boolean): MomentItem => {
-      const matchedTrip = liveTrips.find((tr) => tr.id === rev.tripId) || TRIPS.find((tr) => tr.id === rev.tripId) || TRIPS[0];
+      const matchedTrip = liveTripsById.get(rev.tripId)!;
       const localizedComment = {
         en: rev.comment,
         ar: rev.comment,
@@ -716,7 +730,8 @@ export default function App() {
     );
 
     const curatedMoments = MOMENTS.filter(
-      (m) => !uploadedKeys.has(`${m.tripId}::${m.guestName.trim().split(/\s+/)[0]?.toLowerCase() || ''}`)
+      (m) => liveTripsById.has(m.tripId) &&
+        !uploadedKeys.has(`${m.tripId}::${m.guestName.trim().split(/\s+/)[0]?.toLowerCase() || ''}`)
     ).map((m) => {
       const matchingReview = approved.find(
         (r) =>
@@ -747,14 +762,24 @@ export default function App() {
       .map((r) => reviewToMoment(r, false));
 
     return [...withGuestPhotos, ...curatedMoments, ...textOnlyReviews];
-  }, [tripReviews, liveTrips]);
+  }, [tripReviews, liveTripsById]);
 
   const favoriteTrips = useMemo(
     () =>
       favoriteTripIds
-        .map((id) => liveTrips.find((tr) => tr.id === id) || trips.find((tr) => tr.id === id))
+        .map((id) => liveTripsById.get(id))
         .filter((tr): tr is Trip => Boolean(tr)),
-    [favoriteTripIds, liveTrips, trips]
+    [favoriteTripIds, liveTripsById]
+  );
+  const visibleFavoriteTripIds = useMemo(() => favoriteTrips.map((trip) => trip.id), [favoriteTrips]);
+  const publicTopLinkColumns = useMemo(
+    () => TOP_LINK_COLUMNS
+      .map((column) => ({
+        ...column,
+        links: column.links.filter((entry) => !entry.tripId || liveTripsById.has(entry.tripId)),
+      }))
+      .filter((column) => column.links.length > 0),
+    [liveTripsById]
   );
 
   useEffect(() => {
@@ -857,13 +882,12 @@ export default function App() {
     heroFilteredTrips.length !== liveTrips.length;
 
   useEffect(() => {
-    if (
-      heroFilteredTrips.length > 0 &&
-      !heroFilteredTrips.some((tr) => tr.id === selectedExplorerTripId)
-    ) {
-      setSelectedExplorerTripId(heroFilteredTrips[0].id);
-    }
-  }, [heroFilteredTrips, selectedExplorerTripId]);
+    setSelectedExplorerTripId((currentId) =>
+      heroFilteredTrips.some((trip) => trip.id === currentId)
+        ? currentId
+        : heroFilteredTrips[0]?.id ?? ''
+    );
+  }, [heroFilteredTrips]);
 
   const resetHeroFilters = useCallback(() => {
     setSearchDestination('all');
@@ -904,14 +928,21 @@ export default function App() {
   };
 
   const handleCustomerBooking = async (req: BookingRequest) => {
-    const tripObj = trips.find((tr) => tr.id === req.tripId);
+    const tripObj = liveTripsById.get(req.tripId);
+    if (!tripObj) {
+      throw new Error(tText({
+        en: 'This trip is no longer available for booking. Please choose another trip.',
+        ar: 'هذه الرحلة لم تعد متاحة للحجز. يُرجى اختيار رحلة أخرى.',
+        de: 'Diese Tour ist nicht mehr buchbar. Bitte wählen Sie eine andere Tour.',
+      }, lang));
+    }
 
     const newBooking: PlatformBooking = {
       id: req.id,
       tripId: req.tripId,
       tripTitle: req.tripTitle,
-      category: tripObj?.category ?? 'sea',
-      destination: tripObj?.destination ?? 'Hurghada',
+      category: tripObj.category,
+      destination: tripObj.destination,
       date: req.date,
       tripStartTime: req.tripStartTime,
       pickupTime: 'TBD',
@@ -1776,9 +1807,9 @@ export default function App() {
                           <span className="sm:hidden">
                             {tText(
                               {
-                                en: 'Boat trips, desert safaris and Luxor days with hand-picked local operators. Nothing to pay today; cash on pickup.',
-                                ar: 'رحلات بحرية وسفاري وأيام في الأقصر مع مشغلين محليين مختارين بعناية. لا دفع اليوم، والدفع كاش عند الاستلام.',
-                                de: 'Bootstouren, Wüstensafaris und Luxor-Tage mit handverlesenen lokalen Veranstaltern. Heute nichts zu bezahlen; Barzahlung bei Abholung.',
+                                en: 'Request your trip; our team confirms availability and price. Cash on pickup, with a 10% deposit for Cairo, Luxor and speedboat trips via a link we send manually.',
+                                ar: 'أرسل طلب الرحلة، وفريقنا يؤكد التوفر والسعر. الدفع كاش عند الاستلام، مع عربون 10% للقاهرة والأقصر والسبيد بوت عبر رابط نرسله يدويًا.',
+                                de: 'Tour anfragen; unser Team bestätigt Verfügbarkeit und Preis. Barzahlung bei Abholung; für Kairo, Luxor und Speedboot-Touren 10 % Anzahlung über einen manuell zugesandten Link.',
                               },
                               lang
                             )}
@@ -2037,9 +2068,9 @@ export default function App() {
                       de: 'Kostenlose Stornierung bis 24 Stunden vor der Tour',
                     },
                     {
-                      en: 'Pay cash on pickup',
-                      ar: 'كاش عند الاستلام',
-                      de: 'Bar vor Ort',
+                      en: 'Cash on pickup · selected trips: 10% deposit',
+                      ar: 'كاش عند الاستلام · عربون 10% لرحلات محددة',
+                      de: 'Bar bei Abholung · ausgewählte Touren: 10 % Anzahlung',
                     },
                   ].map((item) => (
                     <span key={item.en} className="inline-flex items-center gap-1.5">
@@ -2090,7 +2121,7 @@ export default function App() {
             >
               <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-3">
                 <div className="no-scrollbar carousel-track flex items-center gap-2 overflow-x-auto snap-x snap-proximity py-0.5">
-                  {favoriteTripIds.length > 0 && (
+                  {favoriteTrips.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setFavoritesModalOpen(true)}
@@ -2098,7 +2129,7 @@ export default function App() {
                     >
                       <Heart className="h-3.5 w-3.5 fill-white text-white" aria-hidden="true" />
                       <span>
-                        {tText({ en: 'Favorites', ar: 'المفضلة', de: 'Favoriten' }, lang)} ({favoriteTripIds.length})
+                        {tText({ en: 'Favorites', ar: 'المفضلة', de: 'Favoriten' }, lang)} ({favoriteTrips.length})
                       </span>
                     </button>
                   )}
@@ -2407,7 +2438,7 @@ export default function App() {
                     isRtl={isRtl}
                     currency={currency}
                     isLoading={tripsLoading}
-                    favoriteTripIds={favoriteTripIds}
+                    favoriteTripIds={visibleFavoriteTripIds}
                     onToggleFavorite={handleToggleFavoriteTrip}
                     activeDateRange={normalizedDateRange}
                     onResetFilters={resetHeroFilters}
@@ -2428,17 +2459,19 @@ export default function App() {
 
               {/* 6. VERIFIED TRAVELER MOMENTS & REVIEWS */}
               <section id="moments" className="scroll-mt-20">
-                <MomentsReviewCarousel
-                  moments={mergedMoments}
-                  trips={liveTrips}
-                  fallbackTrip={TRIPS[0]}
-                  lang={lang}
-                  t={t}
-                  isRtl={isRtl}
-                  isModalOpen={activeMomentIndex !== null}
-                  onOpenMoment={(idx) => setActiveMomentIndex(idx)}
-                  onSelectTrip={openTripDetail}
-                />
+                {liveTrips[0] && (
+                  <MomentsReviewCarousel
+                    moments={mergedMoments}
+                    trips={liveTrips}
+                    fallbackTrip={liveTrips[0]}
+                    lang={lang}
+                    t={t}
+                    isRtl={isRtl}
+                    isModalOpen={activeMomentIndex !== null}
+                    onOpenMoment={(idx) => setActiveMomentIndex(idx)}
+                    onSelectTrip={openTripDetail}
+                  />
+                )}
               </section>
 
               {/* 7. FREQUENTLY ASKED QUESTIONS */}
@@ -2501,7 +2534,7 @@ export default function App() {
                 className="border-t border-[#C8C2B8]/50 dark:border-[#334155] pt-10"
               >
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
-                  {TOP_LINK_COLUMNS.map((col, idx) => (
+                  {publicTopLinkColumns.map((col, idx) => (
                     <div
                       key={col.key}
                       style={{ '--reveal-delay': `${idx * 60}ms` } as React.CSSProperties}
@@ -2972,10 +3005,10 @@ export default function App() {
             open={whatsappOpen}
             lang={lang}
             isRtl={isRtl}
-            activeTripName={tText(
-              (liveTrips.find((tr) => tr.id === selectedExplorerTripId) || liveTrips[0] || TRIPS[0]).name,
+            activeTripName={liveTrips[0] ? tText(
+              (liveTripsById.get(selectedExplorerTripId) || liveTrips[0]).name,
               lang
-            )}
+            ) : undefined}
             whatsappNumber={publicSettings.whatsappNumber}
             bookingRequests={customerRequests}
             trips={liveTrips}

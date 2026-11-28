@@ -448,7 +448,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({
       outerTransferEnabled,
       pickup: translated?.pickup || { en: pickup, ar: pickup, de: pickup },
       supplierName: activeSupplierName,
-      approvalStatus: isOwnerUser ? 'Approved' : 'Pending',
+      approvalStatus: 'Pending',
       familyFriendly,
       womenFriendly,
       minChildAge: minChildAge ? Number(minChildAge) : undefined,

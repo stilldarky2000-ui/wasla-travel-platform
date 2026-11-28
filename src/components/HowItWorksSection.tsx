@@ -1,3 +1,4 @@
+import { PAYMENT_POLICY_COPY } from '../data/bookingPolicyCopy';
 import React from 'react';
 import {
   CalendarCheck,
@@ -35,7 +36,7 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
       ),
       desc: tText(
         {
-          en: 'Send your booking request with your hotel name and group size. Zero automatic card charge or deposit required upfront.',
+          en: 'Send your booking request with your hotel name and group size. No payment is taken when you send the request.',
           ar: 'أرسل طلب الحجز باسم فندقك وعدد الأفراد في دقيقة واحدة، بدون أي خصم تلقائي أو بطاقة بنكية مسبقاً.',
           de: 'Senden Sie Ihre unverbindliche Anfrage mit Hotelname und Personenanzahl, ohne sofortige Kartenabbuchung.',
         },
@@ -54,9 +55,9 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
       ),
       desc: tText(
         {
-          en: 'A real coordinator verifies seats with the boat captain, desert host, or Egyptologist and sends your exact pickup minute via WhatsApp & Email.',
-          ar: 'يتحقق منسّق بشري من المقاعد مع القبطان أو المرشد أو السائق، ويرسل لك دقيقة الاستلام ومكان الانتظار عبر واتساب والإيميل.',
-          de: 'Ein echter Ansprechpartner prüft die Plätze direkt beim Kapitän oder Guide und sendet Ihre genaue Abholzeit per WhatsApp & E-Mail.',
+          en: 'A real coordinator manually verifies availability and price with the boat captain, desert host, or Egyptologist and sends your exact pickup minute via WhatsApp & Email.',
+          ar: 'يراجع المنسّق التوفر والسعر يدويًا مع القبطان أو المرشد أو السائق، ويرسل لك دقيقة الاستلام ومكان الانتظار عبر واتساب والإيميل.',
+          de: 'Ein echter Ansprechpartner prüft Verfügbarkeit und Preis manuell beim Kapitän oder Guide und sendet Ihre genaue Abholzeit per WhatsApp & E-Mail.',
         },
         lang
       ),
@@ -65,18 +66,14 @@ export const HowItWorksSection: React.FC<HowItWorksSectionProps> = ({
       num: '03',
       title: tText(
         {
-          en: 'Pay cash on pickup or via official link',
-          ar: 'ادفع كاش عند الاستلام أو عبر رابط رسمي',
-          de: 'Bar vor Ort oder per Zahlungslink',
+          en: 'Payment after manual confirmation',
+          ar: 'الدفع بعد التأكيد اليدوي',
+          de: 'Zahlung nach manueller Bestätigung',
         },
         lang
       ),
       desc: tText(
-        {
-          en: 'Once confirmed, pay cash on pickup on the morning of your trip. If you would rather pay in advance, just ask us and we will send you a payment link. Free cancellation up to 24 hours before the trip.',
-          ar: 'بعد التأكيد، ادفع كاش عند الاستلام صباح الرحلة. وإذا كنت تفضل الدفع مقدماً، فقط اطلب منا وسنرسل لك رابط دفع. إلغاء مجاني حتى 24 ساعة قبل الرحلة.',
-          de: 'Nach Bestätigung zahlen Sie bar bei der Abholung. Wenn Sie lieber im Voraus zahlen, fragen Sie uns einfach und wir senden Ihnen einen Zahlungslink. Kostenlose Stornierung bis 24 Stunden vor der Tour.',
-        },
+        PAYMENT_POLICY_COPY,
         lang
       ),
     },

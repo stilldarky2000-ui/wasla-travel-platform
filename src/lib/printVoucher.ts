@@ -1,3 +1,4 @@
+import { PAYMENT_SUMMARY_COPY, CANCELLATION_SUMMARY_COPY } from '../data/bookingPolicyCopy';
 import QRCode from 'qrcode';
 import { auth } from './firebase';
 import { Lang } from '../data/i18n';
@@ -135,7 +136,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Total Excursion Price',
     customQuoteLabel: 'Confirmed Quote',
     paymentPolicyNote:
-      'Payable in EUR, USD, or EGP cash on pickup (or settled via official link). Free cancellation up to 24 hours before the trip.',
+      PAYMENT_SUMMARY_COPY.en + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.en,
     boardingInstructionsTitle: 'Boarding & Pickup Instructions',
     boardingBullet1:
       'Please be ready at the designated meeting point 5–10 minutes before your confirmed hotel pickup time.',
@@ -177,7 +178,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Gesamtpreis',
     customQuoteLabel: 'Bestätigtes Angebot',
     paymentPolicyNote:
-      'Zahlbar in EUR, USD oder EGP in bar bei Abholung (oder über offiziellen Zahlungslink). Kostenlose Stornierung bis 24 Stunden vor der Tour.',
+      PAYMENT_SUMMARY_COPY.de + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.de,
     boardingInstructionsTitle: 'Abhol- & Boarding-Hinweise',
     boardingBullet1:
       'Bitte seien Sie 5–10 Minuten vor Ihrer bestätigten Abholzeit am angegebenen Treffpunkt bereit.',
@@ -219,7 +220,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'إجمالي سعر الرحلة',
     customQuoteLabel: 'عرض سعر معتمد',
     paymentPolicyNote:
-      'يُقبل السداد نقداً عند الاستلام باليورو أو الدولار أو الجنيه المصري (أو عبر رابط الدفع الرسمي). إلغاء مجاني حتى 24 ساعة قبل الرحلة.',
+      PAYMENT_SUMMARY_COPY.ar + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.ar,
     boardingInstructionsTitle: 'تعليمات الاستلام والصعود للرحلة',
     boardingBullet1:
       'يرجى التواجد في نقطة الالتقاء المحددة قبل موعد التحرك من الفندق بـ 5 إلى 10 دقائق.',
@@ -261,7 +262,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Prix total',
     customQuoteLabel: 'Devis confirmé',
     paymentPolicyNote:
-      'Payable en espèces (EUR, USD ou EGP) lors de la prise en charge. Annulation gratuite jusqu’à 24 heures avant l’excursion.',
+      PAYMENT_SUMMARY_COPY.fr + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.fr,
     boardingInstructionsTitle: 'Instructions de prise en charge',
     boardingBullet1:
       'Veuillez être prêt au point de rencontre 5 à 10 minutes avant l’heure de prise en charge.',
@@ -303,7 +304,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Prezzo totale',
     customQuoteLabel: 'Preventivo confermato',
     paymentPolicyNote:
-      'Pagabile in contanti in EUR, USD o EGP al momento del prelievo. Cancellazione gratuita fino a 24 ore prima dell’escursione.',
+      PAYMENT_SUMMARY_COPY.it + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.it,
     boardingInstructionsTitle: 'Istruzioni per il prelievo',
     boardingBullet1:
       'Presentarsi al punto d’incontro 5–10 minuti prima dell’orario di prelievo confermato.',
@@ -345,7 +346,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Precio total',
     customQuoteLabel: 'Presupuesto confirmado',
     paymentPolicyNote:
-      'Pagadero en efectivo en EUR, USD o EGP al momento de la recogida. Cancelación gratuita hasta 24 horas antes de la excursión.',
+      PAYMENT_SUMMARY_COPY.es + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.es,
     boardingInstructionsTitle: 'Instrucciones de recogida y embarque',
     boardingBullet1:
       'Esté listo en el punto de encuentro 5–10 minutos antes de su hora de recogida confirmada.',
@@ -387,7 +388,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Totaalprijs',
     customQuoteLabel: 'Bevestigde offerte',
     paymentPolicyNote:
-      'Contant betaalbaar in EUR, USD of EGP bij het ophalen. Gratis annuleren tot 24 uur voor de excursie.',
+      PAYMENT_SUMMARY_COPY.nl + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.nl,
     boardingInstructionsTitle: 'Ophaal- & Boardinginstructies',
     boardingBullet1:
       'Zorg dat u 5–10 minuten voor uw bevestigde ophaaltijd klaarstaat op het verzamelpunt.',
@@ -429,7 +430,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Cena całkowita',
     customQuoteLabel: 'Potwierdzona wycena',
     paymentPolicyNote:
-      'Płatne gotówką w EUR, USD lub EGP przy odbiorze. Bezpłatna anulacja do 24 godzin przed wycieczką.',
+      PAYMENT_SUMMARY_COPY.pl + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.pl,
     boardingInstructionsTitle: 'Instrukcje odbioru z hotelu',
     boardingBullet1:
       'Prosimy o gotowość w miejscu zbiórki 5–10 minut przed potwierdzoną godziną odbioru.',
@@ -471,7 +472,7 @@ const VOUCHER_COPY: Record<GuestLanguageCode, VoucherLocaleCopy> = {
     totalAmountLabel: 'Итоговая стоимость',
     customQuoteLabel: 'Индивидуальный расчёт',
     paymentPolicyNote:
-      'Оплата наличными в EUR, USD или EGP при посадке. Бесплатная отмена за 24 часа до начала экскурсии.',
+      PAYMENT_SUMMARY_COPY.ru + ' (EUR/USD/EGP). ' + CANCELLATION_SUMMARY_COPY.ru,
     boardingInstructionsTitle: 'Инструкции по посадке и трансферу',
     boardingBullet1:
       'Пожалуйста, будьте в указанном месте встречи за 5–10 минут до назначенного времени трансфера.',
@@ -637,19 +638,25 @@ export async function downloadWaslaVoucherImage(
 
   const canvas = document.createElement('canvas');
   const W = 1240;
-  const H = 1754;
+  const pad = 48;
+  const cardW = W - pad * 2;
   canvas.width = W;
-  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  // Measure the complete policy before sizing the image and drawing the card.
+  ctx.font = '600 19px "Plus Jakarta Sans", "Cairo", sans-serif';
+  const noteLines = wrapCanvasText(ctx, copy.paymentPolicyNote, cardW - 360);
+  const noteLineHeight = 28;
+  const paymentBoxHeight = Math.max(148, 78 + (noteLines.length - 1) * noteLineHeight + 30);
+  const H = 1754 + paymentBoxHeight - 148;
+  canvas.height = H;
 
   // Outer page white background
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, W, H);
 
   // Main Voucher Card Frame
-  const pad = 48;
-  const cardW = W - pad * 2;
   const cardH = H - pad * 2;
 
   // Header Navy Bar
@@ -814,7 +821,7 @@ export async function downloadWaslaVoucherImage(
   // Total Price & Payment Policy Box
   curY += 3 * 140 + 16;
   ctx.fillStyle = '#F0FDF4';
-  drawRoundedRect(ctx, pad + 36, curY, cardW - 72, 148, 16);
+  drawRoundedRect(ctx, pad + 36, curY, cardW - 72, paymentBoxHeight, 16);
   ctx.fill();
   ctx.strokeStyle = '#16A34A';
   ctx.lineWidth = 3;
@@ -826,9 +833,8 @@ export async function downloadWaslaVoucherImage(
 
   ctx.fillStyle = '#14532D';
   ctx.font = '600 19px "Plus Jakarta Sans", "Cairo", sans-serif';
-  const noteLines = wrapCanvasText(ctx, copy.paymentPolicyNote, cardW - 360);
-  noteLines.slice(0, 2).forEach((ln, i) => {
-    ctx.fillText(ln, pad + 64, curY + 78 + i * 28);
+  noteLines.forEach((ln, i) => {
+    ctx.fillText(ln, pad + 64, curY + 78 + i * noteLineHeight);
   });
 
   ctx.textAlign = 'right';
@@ -837,7 +843,7 @@ export async function downloadWaslaVoucherImage(
   ctx.fillText(f.formattedTotal, pad + cardW - 64, curY + 92);
 
   // Boarding Instructions Box
-  curY += 172;
+  curY += paymentBoxHeight + 24;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#FFFFFF';
   drawRoundedRect(ctx, pad + 36, curY, cardW - 72, 224, 16);

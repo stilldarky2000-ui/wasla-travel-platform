@@ -648,7 +648,10 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/booking_receipts/$(bookingId))
             && (
               (request.resource.data.tripId == 'custom-itinerary' && request.resource.data.category == 'custom')
-              || exists(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
+              || (
+                exists(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
+                && get(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.approvalStatus == 'Approved'
+              )
             )
           )
         );
@@ -830,7 +833,10 @@ service cloud.firestore {
             request.resource.data.status == 'Pending'
             && (
               request.resource.data.tripId == 'custom-itinerary'
-              || exists(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
+              || (
+                exists(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
+                && get(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.approvalStatus == 'Approved'
+              )
             )
           )
         );

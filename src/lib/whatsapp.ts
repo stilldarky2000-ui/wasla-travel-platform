@@ -1,3 +1,4 @@
+import { PAYMENT_SUMMARY_COPY } from '../data/bookingPolicyCopy';
 import { Lang } from '../data/i18n';
 
 export function normalizeWhatsAppDigits(raw: string): string {
@@ -57,7 +58,7 @@ export function buildBookingWhatsAppUrl(
           `• الأفراد: ${booking.adults} بالغ${booking.children > 0 ? ` + ${booking.children} طفل` : ''}${infantsCount > 0 ? ` + ${infantsCount} رضيع INF (مجاناً)` : ''} (إجمالي الكشف: ${totalHeadcount} فرد)`,
           isCustomQuote
             ? `• السعر: عرض سعر مخصص (يرسله فريق العمليات قبل التأكيد)`
-            : `• الإجمالي التقديري: €${booking.totalEur} (الدفع كاش عند الاستلام أو عبر رابط الدفع الرسمي بعد التأكيد)`,
+            : `• الإجمالي التقديري: €${booking.totalEur} (${PAYMENT_SUMMARY_COPY.ar})`,
           `• الاسم: ${booking.guestName}`,
           nationalityDisplay ? `• الجنسية: ${nationalityDisplay}` : '',
           `• رقم الواتساب: ${waDisplay}`,
@@ -74,7 +75,7 @@ export function buildBookingWhatsAppUrl(
           `• Personen: ${booking.adults} Erw.${booking.children > 0 ? ` + ${booking.children} Kind(er)` : ''}${infantsCount > 0 ? ` + ${infantsCount} Kleinkind/INF (Kostenlos)` : ''} (Gesamt: ${totalHeadcount} Pers.)`,
           isCustomQuote
             ? `• Preis: Individuelles Angebot (vom Operations-Team vor Bestätigung)`
-            : `• Gesamtpreis: €${booking.totalEur} (Bar bei Abholung oder offizieller Zahlungslink nach Bestätigung)`,
+            : `• Gesamtpreis: €${booking.totalEur} (${PAYMENT_SUMMARY_COPY.de})`,
           `• Name: ${booking.guestName}`,
           nationalityDisplay ? `• Nationalität: ${nationalityDisplay}` : '',
           `• WhatsApp: ${waDisplay}`,
@@ -90,7 +91,7 @@ export function buildBookingWhatsAppUrl(
           `• Guests: ${booking.adults} Adult(s)${booking.children > 0 ? ` + ${booking.children} Child(ren)` : ''}${infantsCount > 0 ? ` + ${infantsCount} Infant/INF (Free)` : ''} (Total headcount: ${totalHeadcount})`,
           isCustomQuote
             ? `• Price: Custom quote (sent by Operations before confirmation)`
-            : `• Estimated Total: €${booking.totalEur} (Cash on pickup or official payment link after confirmation)`,
+            : `• Estimated Total: €${booking.totalEur} (${PAYMENT_SUMMARY_COPY.en})`,
           `• Guest Name: ${booking.guestName}`,
           nationalityDisplay ? `• Nationality: ${nationalityDisplay}` : '',
           `• WhatsApp: ${waDisplay}`,

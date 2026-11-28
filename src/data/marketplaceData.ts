@@ -1,3 +1,4 @@
+import { PAYMENT_POLICY_COPY } from './bookingPolicyCopy';
 import heroCoastImg from '../assets/images/hero_red_sea_coast_1794609167890.jpg';
 import heroRedSeaVibrantImg from '../assets/images/hero_red_sea_vibrant_1795088656246.jpg';
 import orangeBayImg from '../assets/images/trip_orange_bay_boat_1794609167713.jpg';
@@ -2247,11 +2248,7 @@ export const TRIPS: Trip[] = [
         ar: 'يتسع القارب حتى 6 ضيوف.',
         de: 'Das Boot bietet Platz für bis zu 6 Gäste.',
       },
-      {
-        en: 'Cash on pickup is how you pay. There is nothing to pay in advance.',
-        ar: 'الدفع نقدًا عند الاستلام، ولا يوجد أي مبلغ يُدفع مقدمًا.',
-        de: 'Sie zahlen bar bei Abholung. Eine Vorauszahlung ist nicht erforderlich.',
-      },
+      PAYMENT_POLICY_COPY,
     ],
     meetingPoint: {
       en: 'Hurghada Marina / Hotel Lobby Pickup',

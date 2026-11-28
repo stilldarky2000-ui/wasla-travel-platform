@@ -1,3 +1,4 @@
+import { PAYMENT_POLICY_COPY, CANCELLATION_POLICY_COPY } from '../data/bookingPolicyCopy';
 import React, { useEffect, useState } from 'react';
 import {
   Banknote,
@@ -166,9 +167,9 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                 <p>
                   {tText(
                     {
-                      en: 'Submitting a booking request reserves your inquiry and assigns a tracking reference (WT-XXXX). Our local Hurghada Operations Desk verifies live boat, safari, or guide seats with our vetted partner and sends your confirmed hotel pickup time via WhatsApp and email.',
-                      ar: 'عند إرسال طلب الحجز تحصل فوراً على رقم متابعة (WT-XXXX). يقوم فريق العمليات المحلي في الغردقة بمراجعة توافر المقاعد على القارب أو السفاري أو المرشد مع شريكنا المعتمد، ثم يرسل لك تأكيد الموعد وتفاصيل الاستلام من الفندق عبر واتساب والبريد الإلكتروني.',
-                      de: 'Mit Ihrer Buchungsanfrage erhalten Sie sofort eine Referenznummer (WT-XXXX). Unser Operations-Team vor Ort prüft die Plätze und sendet Ihnen die bestätigte Abholzeit per WhatsApp und E-Mail.',
+                      en: 'Submitting a booking request reserves your inquiry and assigns a tracking reference (WT-XXXX). Our local Hurghada Operations Desk manually verifies availability and price with our vetted partner before confirming and sends your confirmed hotel pickup time via WhatsApp and email.',
+                      ar: 'عند إرسال طلب الحجز تحصل فوراً على رقم متابعة (WT-XXXX). يقوم فريق العمليات المحلي في الغردقة بمراجعة التوفر والسعر يدويًا مع شريكنا المعتمد قبل التأكيد، ثم يرسل لك تأكيد الموعد وتفاصيل الاستلام من الفندق عبر واتساب والبريد الإلكتروني.',
+                      de: 'Mit Ihrer Buchungsanfrage erhalten Sie sofort eine Referenznummer (WT-XXXX). Unser Operations-Team vor Ort prüft Verfügbarkeit und Preis manuell vor der Bestätigung und sendet Ihnen die bestätigte Abholzeit per WhatsApp und E-Mail.',
                     },
                     lang
                   )}
@@ -188,11 +189,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                 </h3>
                 <p>
                   {tText(
-                    {
-                      en: 'Free cancellation up to 24 hours before the trip start time shown on your booking. Cancellations within 24 hours of the start time are charged at the full trip price. On the Marsa Alam trips, marine park permits are arranged in advance and are not refundable once issued. If you neither cancel nor appear at pickup, the booking is treated as completed and the full trip price applies.',
-                      ar: 'إلغاء مجاني حتى 24 ساعة قبل موعد بداية الرحلة المكتوب في حجزك. الإلغاء خلال آخر 24 ساعة قبل البداية يُحسب بسعر الرحلة الكامل. في رحلات مرسى علم، تصاريح المحمية البحرية تُجهَّز مقدمًا ولا تُسترد بعد إصدارها. إذا لم تُلغِ ولم تحضر في موعد الاستلام، يُحتسب الحجز مكتملًا ويُطبَّق سعر الرحلة الكامل.',
-                      de: 'Kostenlose Stornierung bis 24 Stunden vor der auf Ihrer Buchung angegebenen Startzeit der Tour. Bei einer Stornierung innerhalb von 24 Stunden vor der Startzeit wird der volle Tourpreis berechnet. Bei den Touren nach Marsa Alam gilt: Genehmigungen für den Meerespark werden im Voraus beschafft und sind nach Ausstellung nicht erstattungsfähig. Wenn Sie weder stornieren noch zur Abholung erscheinen, gilt die Buchung als abgeschlossen und der volle Tourpreis wird berechnet.',
-                    },
+                    CANCELLATION_POLICY_COPY,
                     lang
                   )}
                 </p>
@@ -238,11 +235,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                 </h3>
                 <p className="text-xs sm:text-sm text-[#7C2D12]">
                   {tText(
-                    {
-                      en: 'Wasla Travel does not charge your card when you submit a booking request. Once our Operations Desk confirms seats and pickup timing, you pay in cash upon pickup. If you would rather pay in advance, just ask us and we will send you a payment link.',
-                      ar: 'لا تقوم وصلة ترافيل بخصم أي مبلغ من بطاقتك عند إرسال طلب الحجز. بعد تأكيد المقاعد وموعد الاستلام مع فريق العمليات، تدفع كاش عند الاستلام من الفندق. وإذا كنت تفضل الدفع مقدماً، فقط اطلب منا وسنرسل لك رابط دفع.',
-                      de: 'Wasla Travel belastet Ihre Karte bei der Anfrage nicht. Nach Bestätigung durch unser Team zahlen Sie bar bei Abholung. Wenn Sie lieber im Voraus zahlen, fragen Sie uns einfach und wir senden Ihnen einen Zahlungslink.',
-                    },
+                    PAYMENT_POLICY_COPY,
                     lang
                   )}
                 </p>
