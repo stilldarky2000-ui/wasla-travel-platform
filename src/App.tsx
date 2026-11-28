@@ -263,6 +263,8 @@ export default function App() {
     subscribeNewsletterInDb,
     addSupplierTripInDb,
     updateTripApprovalInDb,
+    previewCatalogReconciliationInDb,
+    confirmCatalogReconciliationInDb,
     updateTripInDb,
     deleteTripInDb,
     updateTripReviewApprovalInDb,
@@ -1505,6 +1507,9 @@ export default function App() {
           staffRoles={staffRoles}
           adminUsers={adminUsers}
           isPrimaryOwner={isPrimaryOwner}
+          isOwnerUser={effectiveRole === 'owner'}
+          onPreviewCatalogReconciliation={previewCatalogReconciliationInDb}
+          onConfirmCatalogReconciliation={confirmCatalogReconciliationInDb}
           tripReviews={tripReviews}
           publicSettings={publicSettings}
           onLogDispatchEmail={(to, subject, type) => void logDispatchEmailInDb(to, subject, type)}

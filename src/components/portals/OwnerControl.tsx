@@ -1,6 +1,8 @@
 import { ConversationWorkspace } from '../conversations/ConversationPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { authFetch } from '../../lib/apiAuth';
+import type { CatalogReconciliationEntry } from '../../lib/catalogReconciliation';
+import type { CatalogReconciliationResult } from '../../lib/catalogReconciliationFirestore';
 import { optimizeImageToWebP } from '../../lib/imageOptimization';
 import {
   AlertTriangle,
@@ -95,6 +97,11 @@ interface OwnerControlProps {
   staffRoles?: StaffRoleRecord[];
   adminUsers?: AdminUserRecord[];
   isPrimaryOwner?: boolean;
+  isOwnerUser?: boolean;
+  onPreviewCatalogReconciliation?: () => Promise<CatalogReconciliationEntry[]>;
+  onConfirmCatalogReconciliation?: (
+    preview: CatalogReconciliationEntry[]
+  ) => Promise<CatalogReconciliationResult>;
   tripReviews?: TripReviewRecord[];
   publicSettings?: PublicStorefrontSettings;
   onLogDispatchEmail?: (
@@ -226,6 +233,9 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   staffRoles = [],
   adminUsers = [],
   isPrimaryOwner = false,
+  isOwnerUser = false,
+  onPreviewCatalogReconciliation,
+  onConfirmCatalogReconciliation,
   tripReviews = [],
   publicSettings,
   onLogDispatchEmail,
@@ -261,6 +271,47 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   const [selectedTripIds, setSelectedTripIds] = useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [reconciliationPreview, setReconciliationPreview] = useState<CatalogReconciliationEntry[] | null>(null);
+  const [reconciliationResult, setReconciliationResult] = useState<CatalogReconciliationResult | null>(null);
+  const [reconciliationPhase, setReconciliationPhase] = useState<'idle' | 'previewing' | 'applying'>('idle');
+  const [reconciliationError, setReconciliationError] = useState<string | null>(null);
+  const reconciliationLockRef = useRef(false);
+  const reconciliationBusy = reconciliationPhase !== 'idle';
+
+  const handlePreviewCatalogReconciliation = async () => {
+    if (!isOwnerUser || !onPreviewCatalogReconciliation || reconciliationLockRef.current || reconciliationResult) return;
+    reconciliationLockRef.current = true;
+    setReconciliationPhase('previewing');
+    setReconciliationError(null);
+    setReconciliationPreview(null);
+    try {
+      setReconciliationPreview(await onPreviewCatalogReconciliation());
+    } catch (error) {
+      setReconciliationError(error instanceof Error ? error.message : 'Unable to read the catalog.');
+    } finally {
+      reconciliationLockRef.current = false;
+      setReconciliationPhase('idle');
+    }
+  };
+
+  const handleConfirmCatalogReconciliation = async () => {
+    if (!isOwnerUser || !onConfirmCatalogReconciliation || !reconciliationPreview || reconciliationLockRef.current || reconciliationResult) return;
+    reconciliationLockRef.current = true;
+    setReconciliationPhase('applying');
+    setReconciliationError(null);
+    try {
+      const result = await onConfirmCatalogReconciliation(reconciliationPreview);
+      setReconciliationResult(result);
+      setReconciliationPreview(null);
+    } catch (error) {
+      setReconciliationError(error instanceof Error ? error.message : 'Unable to reconcile the catalog.');
+      // Never retry a possibly committed or stale plan without a fresh dry run.
+      setReconciliationPreview(null);
+    } finally {
+      reconciliationLockRef.current = false;
+      setReconciliationPhase('idle');
+    }
+  };
 
   // Executive Workspace & Copilot language state
   const [copilotLang, setCopilotLang] = useState<'ar' | 'en'>('ar');
@@ -2529,6 +2580,117 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                     ))}
                   </div>
                 </div>
+
+                {isOwnerUser && onPreviewCatalogReconciliation && onConfirmCatalogReconciliation && (
+                  <section
+                    aria-label="Catalog Reconciliation"
+                    aria-busy={reconciliationBusy}
+                    className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] space-y-4"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <h3 className="text-sm font-semibold text-[#0F2233]">Catalog Reconciliation</h3>
+                        <p className="text-xs text-[#64748B] max-w-3xl">
+                          {isAr
+                            ? 'إجراء صيانة لمرة واحدة: اعتماد معرّفات الكتالوج الـ21، وإيقاف رحلة المنطاد، ورفض كل مستند رحلة آخر. يغيّر approvalStatus فقط دون حذف أو تعديل محتوى الرحلات. راجع المعاينة قبل التأكيد.'
+                            : 'One-time maintenance: approve the 21 catalog IDs, pause the balloon trip, and reject every other trip document. Changes approvalStatus only; no documents or trip content are deleted or edited. Review the dry run before confirming.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handlePreviewCatalogReconciliation()}
+                        disabled={reconciliationBusy || Boolean(reconciliationResult)}
+                        className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-semibold text-[#0F2233] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {reconciliationPhase === 'previewing' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                        {reconciliationResult
+                          ? (isAr ? 'اكتملت التسوية' : 'Reconciliation complete')
+                          : reconciliationPhase === 'previewing'
+                          ? (isAr ? 'جارٍ قراءة الكتالوج...' : 'Reading catalog...')
+                          : (isAr ? 'معاينة تسوية الكتالوج' : 'Preview Catalog Reconciliation')}
+                      </button>
+                    </div>
+
+                    {reconciliationError && (
+                      <p role="alert" className="text-xs text-[#B91C1C] break-words">{reconciliationError}</p>
+                    )}
+
+                    {reconciliationPreview !== null && !reconciliationResult && (
+                      <div className="space-y-3">
+                        <p className="text-xs font-semibold text-[#0F2233]" role="status">
+                          {isAr
+                            ? `معاينة فقط — ${reconciliationPreview.length} مستند. لم يُكتب أي تغيير بعد.`
+                            : `Dry run only — ${reconciliationPreview.length} documents. No changes have been written.`}
+                        </p>
+                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
+                          {([
+                            { key: 'willApprove', label: isAr ? 'سيتم الاعتماد' : 'Will approve' },
+                            { key: 'willHide', label: isAr ? 'سيتم الإخفاء' : 'Will hide' },
+                            { key: 'unchanged', label: isAr ? 'دون تغيير' : 'Unchanged' },
+                          ] as const).map((group) => {
+                            const entries = reconciliationPreview.filter((entry) => entry.changeGroup === group.key);
+                            return (
+                              <div key={group.key} className="min-w-0 rounded-lg border border-[#E2E8F0] bg-white">
+                                <h4 className="px-3 py-2 text-xs font-semibold text-[#0F2233] border-b border-[#E2E8F0]">
+                                  {group.label} ({entries.length})
+                                </h4>
+                                <ul className="max-h-80 overflow-y-auto divide-y divide-[#E2E8F0] text-xs">
+                                  {entries.map((entry) => (
+                                    <li key={entry.id} className="px-3 py-2 space-y-1 [overflow-wrap:anywhere]">
+                                      <div className="font-semibold text-[#0F2233]">{entry.displayName}</div>
+                                      <div className="font-mono text-[#64748B]" dir="ltr">{entry.id}</div>
+                                      <div className="font-mono text-[#475569]" dir="ltr">
+                                        {entry.currentApprovalStatus} → {entry.targetApprovalStatus}
+                                      </div>
+                                    </li>
+                                  ))}
+                                  {entries.length === 0 && <li className="px-3 py-2 text-[#64748B]">{isAr ? 'لا توجد مستندات' : 'None'}</li>}
+                                </ul>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleConfirmCatalogReconciliation()}
+                            disabled={reconciliationBusy}
+                            className="btn-wasla-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {reconciliationPhase === 'applying' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                            {reconciliationPhase === 'applying'
+                              ? (isAr ? 'جارٍ تطبيق التسوية...' : 'Applying reconciliation...')
+                              : (isAr ? 'تأكيد وتطبيق تسوية الكتالوج' : 'Confirm Catalog Reconciliation')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReconciliationPreview(null)}
+                            disabled={reconciliationBusy}
+                            className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#475569] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isAr ? 'إلغاء المعاينة' : 'Cancel dry run'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {reconciliationResult && (
+                      <div role="status" className="rounded-lg border border-[#86EFAC] bg-[#F0FDF4] px-3 py-3 text-xs text-[#166534] space-y-1">
+                        <p className="font-semibold">
+                          {isAr
+                            ? `اكتملت التسوية. تغيّر ${reconciliationResult.changed} مستند، وأُعيدت قراءة المجموعة للتحقق.`
+                            : `Reconciliation complete. Changed ${reconciliationResult.changed} documents and re-read the collection.`}
+                        </p>
+                        <p dir="ltr" className="font-mono break-words">
+                          Approved: {reconciliationResult.summary.Approved} · Paused: {reconciliationResult.summary.Paused} · Rejected: {reconciliationResult.summary.Rejected}
+                        </p>
+                        {reconciliationResult.summary.other > 0 && (
+                          <p>{isAr ? 'حالات أخرى' : 'Other statuses'}: {reconciliationResult.summary.other}</p>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                )}
 
                 {onDeleteTrip && (
                   <div className="px-5 py-2.5 border-b border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-white/5 flex flex-wrap items-center gap-2.5 text-xs">
