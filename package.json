@@ -11,7 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "pretest": "npm --prefix functions run build",
-    "test": "tsx --test tests/voucher-access.test.ts tests/notification-dispatch.test.mjs tests/conversation-access.test.ts tests/conversation-mail.test.mjs tests/conversation-api.test.ts tests/public-trip-visibility.test.ts tests/catalog-reconciliation.test.ts",
+    "test": "tsx --test tests/voucher-access.test.ts tests/notification-dispatch.test.mjs tests/conversation-access.test.ts tests/conversation-mail.test.mjs tests/conversation-api.test.ts tests/public-trip-visibility.test.ts tests/catalog-reconciliation.test.ts tests/catalog-restoration.test.ts tests/catalog-restoration-firestore.test.mjs",
     "test:conversations:emulator": "firebase emulators:exec --only firestore --project demo-wasla-outbox --config firebase.outbox-test.json \"node --import tsx --test tests/conversation-routes.test.ts\"",
     "test:public-trips:emulator": "firebase emulators:exec --only firestore --project demo-wasla-public-trips --config firebase.public-trips-test.json \"node --test tests/public-trip-booking-rules.test.mjs\""
   },

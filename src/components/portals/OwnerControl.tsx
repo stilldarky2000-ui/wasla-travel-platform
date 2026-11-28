@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { authFetch } from '../../lib/apiAuth';
 import type { CatalogReconciliationEntry } from '../../lib/catalogReconciliation';
 import type { CatalogReconciliationResult } from '../../lib/catalogReconciliationFirestore';
+import type { CatalogRestorationEntry } from '../../lib/catalogRestoration';
+import type { CatalogRestorationResult } from '../../lib/catalogRestorationFirestore';
 import { optimizeImageToWebP } from '../../lib/imageOptimization';
 import {
   AlertTriangle,
@@ -102,6 +104,10 @@ interface OwnerControlProps {
   onConfirmCatalogReconciliation?: (
     preview: CatalogReconciliationEntry[]
   ) => Promise<CatalogReconciliationResult>;
+  onPreviewCatalogRestoration?: () => Promise<CatalogRestorationEntry[]>;
+  onConfirmCatalogRestoration?: (
+    preview: CatalogRestorationEntry[]
+  ) => Promise<CatalogRestorationResult>;
   tripReviews?: TripReviewRecord[];
   publicSettings?: PublicStorefrontSettings;
   onLogDispatchEmail?: (
@@ -236,6 +242,8 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   isOwnerUser = false,
   onPreviewCatalogReconciliation,
   onConfirmCatalogReconciliation,
+  onPreviewCatalogRestoration,
+  onConfirmCatalogRestoration,
   tripReviews = [],
   publicSettings,
   onLogDispatchEmail,
@@ -277,6 +285,49 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   const [reconciliationError, setReconciliationError] = useState<string | null>(null);
   const reconciliationLockRef = useRef(false);
   const reconciliationBusy = reconciliationPhase !== 'idle';
+  const [restorationPreview, setRestorationPreview] = useState<CatalogRestorationEntry[] | null>(null);
+  const [restorationResult, setRestorationResult] = useState<CatalogRestorationResult | null>(null);
+  const [restorationPhase, setRestorationPhase] = useState<'idle' | 'previewing' | 'applying'>('idle');
+  const [restorationError, setRestorationError] = useState<string | null>(null);
+  const restorationLockRef = useRef(false);
+  const restorationBusy = restorationPhase !== 'idle';
+  const restorationMissingCount = restorationPreview?.filter((entry) => !entry.exists).length ?? 0;
+  const restorationComplete = Boolean(restorationResult && restorationResult.missingIds.length === 0);
+
+  const handlePreviewCatalogRestoration = async () => {
+    if (!isOwnerUser || !onPreviewCatalogRestoration || restorationLockRef.current || reconciliationLockRef.current || restorationComplete) return;
+    restorationLockRef.current = true;
+    setRestorationPhase('previewing');
+    setRestorationError(null);
+    setRestorationPreview(null);
+    setRestorationResult(null);
+    try {
+      setRestorationPreview(await onPreviewCatalogRestoration());
+    } catch (error) {
+      setRestorationError(error instanceof Error ? error.message : 'Unable to preview missing catalog trips.');
+    } finally {
+      restorationLockRef.current = false;
+      setRestorationPhase('idle');
+    }
+  };
+
+  const handleConfirmCatalogRestoration = async () => {
+    if (!isOwnerUser || !onConfirmCatalogRestoration || !restorationPreview || restorationMissingCount === 0 || restorationLockRef.current || reconciliationLockRef.current || restorationComplete) return;
+    restorationLockRef.current = true;
+    setRestorationPhase('applying');
+    setRestorationError(null);
+    try {
+      setRestorationResult(await onConfirmCatalogRestoration(restorationPreview));
+      setRestorationPreview(null);
+    } catch (error) {
+      setRestorationError(error instanceof Error ? error.message : 'Unable to restore missing catalog trips.');
+      // A failed or uncertain result always requires a new server preview.
+      setRestorationPreview(null);
+    } finally {
+      restorationLockRef.current = false;
+      setRestorationPhase('idle');
+    }
+  };
 
   const handlePreviewCatalogReconciliation = async () => {
     if (!isOwnerUser || !onPreviewCatalogReconciliation || reconciliationLockRef.current || reconciliationResult) return;
@@ -2580,6 +2631,127 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                     ))}
                   </div>
                 </div>
+
+                {isOwnerUser && onPreviewCatalogRestoration && onConfirmCatalogRestoration && (
+                  <section
+                    aria-label="Restore missing catalog trips"
+                    aria-busy={restorationBusy}
+                    className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] space-y-4"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <h3 className="text-sm font-semibold text-[#0F2233]">
+                          {isAr ? 'استرجاع رحلات الكتالوج الناقصة' : 'Restore missing catalog trips'}
+                        </h3>
+                        <p className="text-xs text-[#64748B] max-w-3xl">
+                          {isAr
+                            ? 'فحص معرّفات الكتالوج الـ21 واسترجاع المستندات الناقصة فقط من بياناتها الأصلية بحالة Approved، بنفس الأسعار والصور والمحتوى. الرحلات الموجودة وحالاتها تبقى كما هي؛ لا تُسترجع رحلة المنطاد أو الرحلات الملغية. راجع المعاينة ثم أكّد الاسترجاع.'
+                            : 'Check the 21 catalog IDs and restore missing documents only from their original data as Approved, with the same prices, images and content. Existing trips and their statuses stay unchanged. The balloon and cancelled trips are excluded. Review the preview before confirming restoration.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handlePreviewCatalogRestoration()}
+                        disabled={restorationBusy || reconciliationBusy || restorationComplete}
+                        className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-semibold text-[#0F2233] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {restorationPhase === 'previewing' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                        {restorationComplete
+                          ? (isAr ? 'اكتمل استرجاع الكتالوج' : 'Catalog restoration complete')
+                          : restorationPhase === 'previewing'
+                          ? (isAr ? 'جارٍ فحص الرحلات الناقصة...' : 'Checking missing trips...')
+                          : (isAr ? 'معاينة استرجاع الرحلات الناقصة' : 'Preview missing catalog trips')}
+                      </button>
+                    </div>
+
+                    {restorationError && (
+                      <p role="alert" className="text-xs text-[#B91C1C] break-words">{restorationError}</p>
+                    )}
+
+                    {restorationPreview !== null && !restorationResult && (
+                      <div className="space-y-3">
+                        <p className="text-xs font-semibold text-[#0F2233]" role="status">
+                          {isAr
+                            ? `معاينة فقط — ${restorationPreview.length} معرّفًا: ${restorationMissingCount} للاسترجاع، و${restorationPreview.length - restorationMissingCount} موجودة بالفعل. لم يُكتب أي تغيير بعد.`
+                            : `Preview only — ${restorationPreview.length} IDs: ${restorationMissingCount} to restore, ${restorationPreview.length - restorationMissingCount} already present. No changes have been written.`}
+                        </p>
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                          {[
+                            { exists: false, label: isAr ? 'سيتم استرجاعها' : 'Will restore' },
+                            { exists: true, label: isAr ? 'موجودة بالفعل — دون تعديل' : 'Already present — unchanged' },
+                          ].map((group) => {
+                            const entries = restorationPreview.filter((entry) => entry.exists === group.exists);
+                            return (
+                              <div key={group.exists ? 'existing' : 'missing'} className="min-w-0 rounded-lg border border-[#E2E8F0] bg-white">
+                                <h4 className="px-3 py-2 text-xs font-semibold text-[#0F2233] border-b border-[#E2E8F0]">
+                                  {group.label} ({entries.length})
+                                </h4>
+                                <ul className="max-h-80 overflow-y-auto divide-y divide-[#E2E8F0] text-xs">
+                                  {entries.map((entry) => (
+                                    <li key={entry.id} className="px-3 py-2 space-y-1 [overflow-wrap:anywhere]">
+                                      <div className="font-semibold text-[#0F2233]">{entry.displayName}</div>
+                                      <div className="font-mono text-[#64748B]" dir="ltr">{entry.id}</div>
+                                      <div className="font-mono text-[#475569]" dir="ltr">
+                                        {entry.exists ? entry.currentApprovalStatus : `${entry.currentApprovalStatus} → Approved`}
+                                      </div>
+                                    </li>
+                                  ))}
+                                  {entries.length === 0 && <li className="px-3 py-2 text-[#64748B]">{isAr ? 'لا توجد رحلات' : 'None'}</li>}
+                                </ul>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {restorationMissingCount === 0 && (
+                          <p className="text-xs text-[#475569]">
+                            {isAr ? 'كل مستندات الكتالوج الـ21 موجودة بالفعل؛ لا توجد رحلات ناقصة للاسترجاع.' : 'All 21 catalog documents already exist; there are no missing trips to restore.'}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {restorationMissingCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => void handleConfirmCatalogRestoration()}
+                              disabled={restorationBusy || reconciliationBusy}
+                              className="btn-wasla-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {restorationPhase === 'applying' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                              {restorationPhase === 'applying'
+                                ? (isAr ? 'جارٍ استرجاع الرحلات...' : 'Restoring catalog trips...')
+                                : (isAr ? `تأكيد استرجاع ${restorationMissingCount} رحلة ناقصة` : `Confirm restore ${restorationMissingCount} missing trips`)}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setRestorationPreview(null)}
+                            disabled={restorationBusy || reconciliationBusy}
+                            className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#475569] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isAr ? 'إلغاء معاينة الاسترجاع' : 'Cancel restoration preview'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {restorationResult && (
+                      <div role="status" className={`rounded-lg border px-3 py-3 text-xs space-y-1 ${restorationResult.missingIds.length === 0 ? 'border-[#86EFAC] bg-[#F0FDF4] text-[#166534]' : 'border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'}`}>
+                        <p className="font-semibold">
+                          {isAr
+                            ? `استُرجعت ${restorationResult.restored} رحلة ناقصة، وأُعيدت قراءة قاعدة البيانات للتحقق.`
+                            : `Restored ${restorationResult.restored} missing trips and re-read the database to verify.`}
+                        </p>
+                        <p dir="ltr" className="font-mono break-words">
+                          Catalog present: {restorationResult.present}/21 · Approved: {restorationResult.approved}
+                        </p>
+                        {restorationResult.missingIds.length > 0 && (
+                          <p className="[overflow-wrap:anywhere]">
+                            {isAr ? 'معرّفات ما زالت ناقصة؛ شغّل معاينة جديدة' : 'IDs still missing; run a fresh preview'}: <span dir="ltr">{restorationResult.missingIds.join(', ')}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                )}
 
                 {isOwnerUser && onPreviewCatalogReconciliation && onConfirmCatalogReconciliation && (
                   <section

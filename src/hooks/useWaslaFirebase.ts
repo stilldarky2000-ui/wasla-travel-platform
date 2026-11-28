@@ -80,6 +80,13 @@ import {
   confirmCatalogReconciliation,
   type CatalogReconciliationResult,
 } from '../lib/catalogReconciliationFirestore';
+import type { CatalogRestorationEntry } from '../lib/catalogRestoration';
+import {
+  previewCatalogRestoration,
+  confirmCatalogRestoration,
+  type CatalogRestorationResult,
+  type CatalogRestorationSeed,
+} from '../lib/catalogRestorationFirestore';
 
 export type EffectiveRole = 'owner' | 'operations' | 'supplier' | 'none';
 export type HeroFontStyle = 'editorial' | 'modern' | 'clean' | 'luxury' | 'bold' | 'architectural';
@@ -906,8 +913,16 @@ export function useWaslaFirebase() {
     ownerUid: string;
     entries: CatalogReconciliationEntry[];
   } | null>(null);
+  const catalogRestorationPreviewRef = useRef<{
+    ownerUid: string;
+    entries: CatalogRestorationEntry[];
+    seeds: CatalogRestorationSeed[];
+  } | null>(null);
   if (effectiveRole !== 'owner' || catalogReconciliationPreviewRef.current?.ownerUid !== user?.uid) {
     catalogReconciliationPreviewRef.current = null;
+  }
+  if (effectiveRole !== 'owner' || catalogRestorationPreviewRef.current?.ownerUid !== user?.uid) {
+    catalogRestorationPreviewRef.current = null;
   }
 
   // 1. Auth listener & RBAC role lookup
@@ -2224,6 +2239,44 @@ export function useWaslaFirebase() {
     }
   }, [getCatalogReconciliationOwnerGuard]);
 
+  const previewCatalogRestorationInDb = useCallback(async (): Promise<CatalogRestorationEntry[]> => {
+    if (catalogReconciliationRunningRef.current) throw new Error('Catalog maintenance is already running.');
+    const { ownerUid, assertOwner } = getCatalogReconciliationOwnerGuard();
+    catalogReconciliationRunningRef.current = true;
+    catalogRestorationPreviewRef.current = null;
+    try {
+      const seeds: CatalogRestorationSeed[] = TRIPS.filter((trip) => getCatalogApprovalStatus(trip.id) === 'Approved').map((trip) => ({
+        id: trip.id,
+        displayName: trip.displayName?.en || trip.name.en || trip.id,
+        data: sanitizeTripForFirestore({ ...trip, approvalStatus: 'Approved' }),
+      }));
+      const entries = await previewCatalogRestoration(db, seeds, assertOwner);
+      assertOwner();
+      catalogRestorationPreviewRef.current = { ownerUid, entries, seeds };
+      return entries;
+    } finally {
+      catalogReconciliationRunningRef.current = false;
+    }
+  }, [getCatalogReconciliationOwnerGuard]);
+
+  const confirmCatalogRestorationInDb = useCallback(async (
+    preview: CatalogRestorationEntry[]
+  ): Promise<CatalogRestorationResult> => {
+    if (catalogReconciliationRunningRef.current) throw new Error('Catalog maintenance is already running.');
+    const { ownerUid, assertOwner } = getCatalogReconciliationOwnerGuard();
+    const issuedPreview = catalogRestorationPreviewRef.current;
+    if (!issuedPreview || issuedPreview.ownerUid !== ownerUid || issuedPreview.entries !== preview) {
+      throw new Error('Run and review a fresh catalog restoration preview before confirming.');
+    }
+    catalogReconciliationRunningRef.current = true;
+    try {
+      return await confirmCatalogRestoration(db, preview, issuedPreview.seeds, assertOwner);
+    } finally {
+      catalogRestorationPreviewRef.current = null;
+      catalogReconciliationRunningRef.current = false;
+    }
+  }, [getCatalogReconciliationOwnerGuard]);
+
   const addSupplierTripInDb = useCallback(
     async (trip: Trip) => {
       const forcedStatus: Trip['approvalStatus'] = 'Pending';
@@ -2883,6 +2936,8 @@ export function useWaslaFirebase() {
     addSupplierTripInDb,
     previewCatalogReconciliationInDb,
     confirmCatalogReconciliationInDb,
+    previewCatalogRestorationInDb,
+    confirmCatalogRestorationInDb,
     updateTripApprovalInDb,
     updateTripInDb,
     deleteTripInDb,

@@ -265,6 +265,8 @@ export default function App() {
     updateTripApprovalInDb,
     previewCatalogReconciliationInDb,
     confirmCatalogReconciliationInDb,
+    previewCatalogRestorationInDb,
+    confirmCatalogRestorationInDb,
     updateTripInDb,
     deleteTripInDb,
     updateTripReviewApprovalInDb,
@@ -1510,6 +1512,8 @@ export default function App() {
           isOwnerUser={effectiveRole === 'owner'}
           onPreviewCatalogReconciliation={previewCatalogReconciliationInDb}
           onConfirmCatalogReconciliation={confirmCatalogReconciliationInDb}
+          onPreviewCatalogRestoration={previewCatalogRestorationInDb}
+          onConfirmCatalogRestoration={confirmCatalogRestorationInDb}
           tripReviews={tripReviews}
           publicSettings={publicSettings}
           onLogDispatchEmail={(to, subject, type) => void logDispatchEmailInDb(to, subject, type)}
