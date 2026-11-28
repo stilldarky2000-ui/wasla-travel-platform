@@ -155,14 +155,16 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Keep rich trip writes below the Rules expression budget. String.replace and
+    // matches fail closed for non-strings; normalize astral characters to two BMP
+    // characters so regex bounds retain the existing UTF-16 String.size() limits.
+    function isTripText(value, pattern) {
+      return value.replace('[\\x{10000}-\\x{10FFFF}]', '__').matches(pattern);
+    }
+
     function isValidTrip(data) {
-      return data.keys().hasAll([
-          'id', 'name', 'category', 'destination', 'images', 'rating', 'reviewCount',
-          'duration', 'price', 'shortDescription', 'highlights', 'included', 'pickup',
-          'supplierName', 'approvalStatus', 'familyFriendly', 'womenFriendly', 'featured',
-          'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
+      // Direct required-field accesses below also reject missing fields.
+      return data.keys().hasOnly([
           'id', 'name', 'displayName', 'seoTitle', 'slug', 'category', 'destination', 'images', 'galleryCaptions', 'rating', 'reviewCount',
           'duration', 'departureTimes', 'timingNote', 'price', 'options', 'shortDescription', 'fullDescription',
           'itinerary', 'historicalFacts', 'highlights', 'included', 'tips', 'notSuitableFor', 'meetingPoint', 'meetingPointUrl',
@@ -171,68 +173,63 @@ service cloud.firestore {
           'minChildAge', 'kidsDiscount', 'childPriceEur', 'childDiscountPercent', 'featured', 'languages',
           'operatingDays', 'availableFrom', 'availableTo', 'createdAt', 'updatedAt'
         ])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
-        && data.name is map && data.name.en is string && data.name.en.size() >= 1 && data.name.en.size() <= 160
-        && data.name.ar is string && data.name.ar.size() >= 1 && data.name.ar.size() <= 160
-        && data.name.de is string && data.name.de.size() >= 1 && data.name.de.size() <= 160
+        && isTripText(data.id, '(?s)^.{1,128}$')
+        && isTripText(data.name.en, '(?s)^.{1,160}$')
+        && isTripText(data.name.ar, '(?s)^.{1,160}$')
+        && isTripText(data.name.de, '(?s)^.{1,160}$')
         && (
           !('displayName' in data)
           || (
-            data.displayName is map
-            && data.displayName.en is string && data.displayName.en.size() <= 120
-            && data.displayName.ar is string && data.displayName.ar.size() <= 120
-            && data.displayName.de is string && data.displayName.de.size() <= 120
+            isTripText(data.displayName.en, '(?s)^.{0,120}$')
+            && isTripText(data.displayName.ar, '(?s)^.{0,120}$')
+            && isTripText(data.displayName.de, '(?s)^.{0,120}$')
           )
         )
         && (
           !('seoTitle' in data)
           || (
-            data.seoTitle is map
-            && data.seoTitle.keys().hasOnly(['en', 'de', 'ar'])
-            && data.seoTitle.en is string && data.seoTitle.en.size() <= 120
-            && data.seoTitle.de is string && data.seoTitle.de.size() <= 120
-            && (!('ar' in data.seoTitle) || (data.seoTitle.ar is string && data.seoTitle.ar.size() <= 120))
+            data.seoTitle.keys().hasOnly(['en', 'de', 'ar'])
+            && isTripText(data.seoTitle.en, '(?s)^.{0,120}$')
+            && isTripText(data.seoTitle.de, '(?s)^.{0,120}$')
+            && (!('ar' in data.seoTitle) || (isTripText(data.seoTitle.ar, '(?s)^.{0,120}$')))
           )
         )
-        && (!('slug' in data) || (data.slug is string && data.slug.size() <= 120))
-        && data.category in ['sea', 'desert', 'historical', 'horse', 'city', 'shopping', 'guides', 'transfers']
-        && data.destination in ['Hurghada', 'Marsa Alam', 'Luxor', 'Cairo']
-        && data.images is list && data.images.size() >= 0 && data.images.size() <= 20
+        && (!('slug' in data) || (isTripText(data.slug, '(?s)^.{0,120}$')))
+        && data.category.matches('sea|desert|historical|horse|city|shopping|guides|transfers')
+        && data.destination.matches('Hurghada|Marsa Alam|Luxor|Cairo')
+        && data.images is list && data.images.size() <= 20
         && (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() <= 250000))
         && (!('galleryCaptions' in data) || (data.galleryCaptions is list && data.galleryCaptions.size() <= 20))
         && (
-          (data.rating is int && data.rating >= 0 && data.rating <= 5)
-          || (data.rating is float && data.rating >= 0.0 && data.rating <= 5.0)
+          data.rating is number && data.rating >= 0 && data.rating <= 5
         )
         && (
-          (data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000)
-          || (data.reviewCount is float && data.reviewCount >= 0.0 && data.reviewCount <= 100000.0)
+          data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 100000
         )
-        && data.duration is map && data.duration.en is string && data.duration.en.size() >= 1 && data.duration.en.size() <= 60
+        && isTripText(data.duration.en, '(?s)^.{1,60}$')
         && (
           !('departureTimes' in data)
           || (
             data.departureTimes is list
             && data.departureTimes.size() <= 8
-            && (data.departureTimes.size() == 0 || (data.departureTimes[0] is string && data.departureTimes[0].size() <= 60))
+            && (data.departureTimes.size() == 0 || (isTripText(data.departureTimes[0], '(?s)^.{0,60}$')))
           )
         )
-        && (!('timingNote' in data) || (data.timingNote is map && data.timingNote.en is string && data.timingNote.en.size() <= 160))
+        && (!('timingNote' in data) || (isTripText(data.timingNote.en, '(?s)^.{0,160}$')))
         && (
-          (data.price is int && data.price >= 1 && data.price <= 50000)
-          || (data.price is float && data.price >= 1.0 && data.price <= 50000.0)
+          data.price is number && data.price >= 1 && data.price <= 50000
         )
         && (!('options' in data) || (data.options is list && data.options.size() <= 10))
-        && data.shortDescription is map && data.shortDescription.en is string && data.shortDescription.en.size() >= 1 && data.shortDescription.en.size() <= 600
-        && (!('fullDescription' in data) || (data.fullDescription is map && data.fullDescription.en is string && data.fullDescription.en.size() <= 4500))
+        && isTripText(data.shortDescription.en, '(?s)^.{1,600}$')
+        && (!('fullDescription' in data) || (data.fullDescription.en is string && data.fullDescription.en.size() <= 4500))
         && (!('itinerary' in data) || (data.itinerary is list && data.itinerary.size() <= 20))
         && (!('historicalFacts' in data) || (data.historicalFacts is list && data.historicalFacts.size() <= 10))
         && data.highlights is list && data.highlights.size() >= 1 && data.highlights.size() <= 8
         && data.included is list && data.included.size() >= 1 && data.included.size() <= 8
         && (!('tips' in data) || (data.tips is list && data.tips.size() <= 15))
         && (!('notSuitableFor' in data) || (data.notSuitableFor is list && data.notSuitableFor.size() <= 15))
-        && (!('meetingPoint' in data) || (data.meetingPoint is map && data.meetingPoint.en is string && data.meetingPoint.en.size() <= 300))
-        && (!('meetingPointUrl' in data) || (data.meetingPointUrl is string && data.meetingPointUrl.size() <= 400))
+        && (!('meetingPoint' in data) || (isTripText(data.meetingPoint.en, '(?s)^.{0,300}$')))
+        && (!('meetingPointUrl' in data) || (isTripText(data.meetingPointUrl, '(?s)^.{0,400}$')))
         && (!('whatToBring' in data) || (data.whatToBring is list && data.whatToBring.size() <= 15))
         && (!('notAllowed' in data) || (data.notAllowed is list && data.notAllowed.size() <= 15))
         && (!('knowBeforeYouGo' in data) || (data.knowBeforeYouGo is list && data.knowBeforeYouGo.size() <= 15))
@@ -242,36 +239,32 @@ service cloud.firestore {
           || (
             data.freeTransferZones is list
             && data.freeTransferZones.size() <= 10
-            && (data.freeTransferZones.size() == 0 || (data.freeTransferZones[0] is string && data.freeTransferZones[0].size() <= 40))
+            && (data.freeTransferZones.size() == 0 || (isTripText(data.freeTransferZones[0], '(?s)^.{0,40}$')))
           )
         )
-        && (!('pricingMode' in data) || data.pricingMode in ['per-person', 'per-group'])
+        && (!('pricingMode' in data) || data.pricingMode.matches('per-person|per-group'))
         && (
           !('maxGuests' in data)
-          || (data.maxGuests is int && data.maxGuests >= 1 && data.maxGuests <= 100)
-          || (data.maxGuests is float && data.maxGuests >= 1.0 && data.maxGuests <= 100.0)
+          || data.maxGuests is number && data.maxGuests >= 1 && data.maxGuests <= 100
         )
-        && data.pickup is map && data.pickup.en is string && data.pickup.en.size() >= 1 && data.pickup.en.size() <= 160
-        && data.supplierName is string && data.supplierName.size() >= 2 && data.supplierName.size() <= 120
-        && (!('supplierUid' in data) || (data.supplierUid is string && data.supplierUid.size() <= 128))
-        && data.approvalStatus in ['Approved', 'Pending', 'Paused', 'Rejected']
+        && isTripText(data.pickup.en, '(?s)^.{1,160}$')
+        && isTripText(data.supplierName, '(?s)^.{2,120}$')
+        && (!('supplierUid' in data) || (isTripText(data.supplierUid, '(?s)^.{0,128}$')))
+        && data.approvalStatus.matches('Approved|Pending|Paused|Rejected')
         && data.familyFriendly is bool
         && data.womenFriendly is bool
         && (
           !('minChildAge' in data)
-          || (data.minChildAge is int && data.minChildAge >= 0 && data.minChildAge <= 18)
-          || (data.minChildAge is float && data.minChildAge >= 0.0 && data.minChildAge <= 18.0)
+          || data.minChildAge is number && data.minChildAge >= 0 && data.minChildAge <= 18
         )
-        && (!('kidsDiscount' in data) || (data.kidsDiscount is map && data.kidsDiscount.en is string && data.kidsDiscount.en.size() <= 160))
+        && (!('kidsDiscount' in data) || (isTripText(data.kidsDiscount.en, '(?s)^.{0,160}$')))
         && (
           !('childPriceEur' in data)
-          || (data.childPriceEur is int && data.childPriceEur >= 0 && data.childPriceEur <= 50000)
-          || (data.childPriceEur is float && data.childPriceEur >= 0.0 && data.childPriceEur <= 50000.0)
+          || data.childPriceEur is number && data.childPriceEur >= 0 && data.childPriceEur <= 50000
         )
         && (
           !('childDiscountPercent' in data)
-          || (data.childDiscountPercent is int && data.childDiscountPercent >= 0 && data.childDiscountPercent <= 100)
-          || (data.childDiscountPercent is float && data.childDiscountPercent >= 0.0 && data.childDiscountPercent <= 100.0)
+          || data.childDiscountPercent is number && data.childDiscountPercent >= 0 && data.childDiscountPercent <= 100
         )
         && data.featured is bool
         && (!('languages' in data) || (data.languages is list && data.languages.size() <= 12))
@@ -283,8 +276,8 @@ service cloud.firestore {
             && (data.operatingDays.size() == 0 || (data.operatingDays[0] is int && data.operatingDays[0] >= 0 && data.operatingDays[0] <= 6))
           )
         )
-        && (!('availableFrom' in data) || (data.availableFrom is string && data.availableFrom.size() <= 20))
-        && (!('availableTo' in data) || (data.availableTo is string && data.availableTo.size() <= 20))
+        && (!('availableFrom' in data) || (isTripText(data.availableFrom, '(?s)^.{0,20}$')))
+        && (!('availableTo' in data) || (isTripText(data.availableTo, '(?s)^.{0,20}$')))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
