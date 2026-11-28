@@ -18,7 +18,26 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+function parseCliArg(flag: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === flag && args[i + 1] && !args[i + 1].startsWith('-')) {
+      return args[i + 1];
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      return arg.slice(flag.length + 1);
+    }
+  }
+  return undefined;
+}
+
+const cliPort = Number(parseCliArg('--port') ?? parseCliArg('-p'));
+const PORT =
+  (Number.isFinite(cliPort) && cliPort > 0 ? cliPort : undefined) ||
+  Number(process.env.PORT) ||
+  3000;
+const HOST = parseCliArg('--host') || process.env.HOST || '0.0.0.0';
 const BOOTSTRAPPED_OWNER_EMAIL = 'stilldarky2000@gmail.com';
 const GOOGLE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -1588,12 +1607,13 @@ self.addEventListener('activate', (e) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
+    const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: {
-          server: httpServer,
-        },
+        ...(disableHmr
+          ? { hmr: false, ws: false }
+          : { ws: { server: httpServer } }),
       },
       appType: 'spa',
     });
@@ -1620,12 +1640,20 @@ self.addEventListener('activate', (e) => {
     app.use(vite.middlewares);
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Wasla Travel server running on http://0.0.0.0:${PORT}`);
+  httpServer.on('error', (err) => {
+    console.error(`Wasla Travel server failed to bind on http://${HOST}:${PORT}:`, err);
+    process.exit(1);
+  });
+
+  httpServer.listen(PORT, HOST, () => {
+    console.log(`Wasla Travel server running on http://${HOST}:${PORT}`);
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Failed to start Wasla Travel server:', err);
+  process.exit(1);
+});
 
 
 
