@@ -83,7 +83,14 @@ import { TripDetailModal } from '../TripDetailModal';
 import { OwnerHeroStudio } from './OwnerHeroStudio';
 import { OwnerTripEditorModal } from './OwnerTripEditorModal';
 import { OwnerBookingTrendsChart } from './OwnerBookingTrendsChart';
+import { OwnerBookingsTable } from './OwnerBookingsTable';
+import { OwnerWorkspaceShell, type OwnerWorkspacePage } from './OwnerWorkspaceShell';
 import { CURATED_EGYPT_HOTELS } from '../WaslaHotelMapPicker';
+import {
+  filterOwnerBookings,
+  getOwnerSchedule,
+  type OwnerBookingFilter,
+} from '../../lib/ownerWorkspace';
 
 interface OwnerControlProps {
   trips: Trip[];
@@ -265,9 +272,12 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   onDeleteSupplier,
 }) => {
   const [activeTab, setActiveTab] = useState<OwnerTab>('overview');
+  const [ownerWorkspacePage, setOwnerWorkspacePage] = useState<OwnerWorkspacePage>('today');
   const [catalogSubTab, setCatalogSubTab] = useState<CatalogSubTab>('trips');
   const [tripStatusFilter, setTripStatusFilter] = useState<'all' | 'Pending' | 'Approved' | 'Paused' | 'Rejected'>('all');
-  const [overviewBookingFilter, setOverviewBookingFilter] = useState<'all' | 'Pending' | 'Confirmed' | 'Completed'>('all');
+  const [bookingFilter, setBookingFilter] = useState<OwnerBookingFilter>('all');
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [bookingPage, setBookingPage] = useState(1);
   const [editorState, setEditorState] = useState<{ open: boolean; mode: 'create' | 'edit'; trip: Trip | null }>({
     open: false,
     mode: 'create',
@@ -1373,7 +1383,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
     if (unassignedCount > 0) {
       focusItems.push({
         id: 'focus-dispatch',
-        tab: 'copilot',
+        tab: 'overview',
         label:
           copilotLang === 'ar'
             ? `تعيين سائق/مرشد لـ ${unassignedCount} حجز`
@@ -1479,21 +1489,42 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
     copilotLang,
   ]);
 
-  const jumpToPriority = (tab: OwnerTab, subTab?: CatalogSubTab) => {
-    setActiveTab(tab);
+  const jumpToPriority = (tab: OwnerTab, subTab?: CatalogSubTab, focusId?: string) => {
+    const page: OwnerWorkspacePage = tab === 'catalog'
+      ? subTab === 'suppliers' ? 'suppliers' : 'trips'
+      : tab === 'copilot'
+        ? 'messages'
+        : tab === 'ads' || tab === 'design'
+          ? 'settings'
+          : 'bookings';
+    setOwnerWorkspacePage(page);
+    setActiveTab(tab === 'ads' ? 'ads' : tab === 'design' ? 'design' : tab === 'catalog' ? 'catalog' : tab === 'copilot' ? 'copilot' : 'overview');
     if (subTab) {
       setCatalogSubTab(subTab);
     }
     if (tab === 'overview') {
-      setOverviewBookingFilter('Pending');
+      setBookingFilter(focusId === 'focus-dispatch' ? 'assignment' : 'pending');
+      setBookingSearch('');
+      setBookingPage(1);
     }
   };
 
-  const recentOverviewBookings = useMemo(() => {
-    const sorted = sortBookingsNewestFirst(bookings);
-    if (overviewBookingFilter === 'all') return sorted.slice(0, 8);
-    return sorted.filter((b) => b.status === overviewBookingFilter).slice(0, 8);
-  }, [bookings, overviewBookingFilter]);
+  const todaySchedule = useMemo(() => getOwnerSchedule(bookings, 'today'), [bookings]);
+  const tomorrowSchedule = useMemo(() => getOwnerSchedule(bookings, 'tomorrow'), [bookings]);
+  const matchingOwnerBookings = useMemo(
+    () => filterOwnerBookings(bookings, bookingFilter, bookingSearch),
+    [bookings, bookingFilter, bookingSearch]
+  );
+  const bookingsPerPage = 15;
+  const bookingPageCount = Math.max(1, Math.ceil(matchingOwnerBookings.length / bookingsPerPage));
+  const paginatedOwnerBookings = matchingOwnerBookings.slice(
+    (bookingPage - 1) * bookingsPerPage,
+    bookingPage * bookingsPerPage
+  );
+
+  useEffect(() => {
+    setBookingPage((page) => Math.min(page, bookingPageCount));
+  }, [bookingPageCount]);
 
   const filteredCatalogTrips = useMemo(() => {
     if (tripStatusFilter === 'all') return sortedModerationTrips;
@@ -2053,10 +2084,46 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   const activeSuppliersCount = suppliers.filter((s) => s.status === 'Active').length;
   const pendingSuppliersCount = suppliers.filter((s) => s.status === 'Pending').length;
 
+  const navigateOwnerWorkspace = (page: OwnerWorkspacePage) => {
+    setOwnerWorkspacePage(page);
+    switch (page) {
+      case 'today':
+        setActiveTab('overview');
+        break;
+      case 'bookings':
+        setActiveTab('overview');
+        break;
+      case 'trips':
+        setActiveTab('catalog');
+        setCatalogSubTab('trips');
+        break;
+      case 'messages':
+        setActiveTab('copilot');
+        break;
+      case 'suppliers':
+        setActiveTab('catalog');
+        setCatalogSubTab('suppliers');
+        break;
+      case 'settings':
+        setActiveTab('design');
+        break;
+    }
+    if (page === 'bookings') {
+      setBookingPage(1);
+    }
+  };
+
   return (
+    <OwnerWorkspaceShell
+      activePage={ownerWorkspacePage}
+      onNavigate={navigateOwnerWorkspace}
+      isAr={isAr}
+      onLanguageChange={setCopilotLang}
+      showHeader={false}
+    >
     <div className="min-h-[calc(100vh-40px)] bg-[#FAF4ED]/55 text-[#0F2233]">
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 py-6 space-y-6">
-        {/* Clean Executive Header + 5-Workspace Navigation */}
+        {/* Compact owner header and page-specific actions */}
         <header className="card-wasla p-0 overflow-hidden">
           <div
             className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#C8C2B8]/50"
@@ -2083,7 +2150,19 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                 </span>
               </div>
               <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#0F2233]">
-                {isAr ? 'لوحة تحكم المالك والإدارة' : 'Owner Command Center'}
+                {ownerWorkspacePage === 'today'
+                  ? (isAr ? 'اليوم' : 'Today')
+                  : ownerWorkspacePage === 'bookings'
+                    ? (isAr ? 'الحجوزات' : 'Bookings')
+                    : ownerWorkspacePage === 'trips'
+                      ? (isAr ? 'الرحلات والسوق' : 'Trips & Marketplace')
+                      : ownerWorkspacePage === 'messages'
+                        ? (isAr ? 'الرسائل والدعم' : 'Messages & Support')
+                        : ownerWorkspacePage === 'suppliers'
+                          ? (isAr ? 'الموردون' : 'Suppliers')
+                          : activeTab === 'ads'
+                            ? (isAr ? 'النمو والإعلانات' : 'Growth & Ads')
+                            : (isAr ? 'الإعدادات' : 'Settings')}
               </h1>
             </div>
 
@@ -2114,7 +2193,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                 </button>
               </div>
 
-              {onCreateTrip && (
+              {ownerWorkspacePage === 'trips' && onCreateTrip && (
                 <button
                   type="button"
                   onClick={() => setEditorState({ open: true, mode: 'create', trip: null })}
@@ -2124,84 +2203,28 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                   <span>{isAr ? 'إنشاء رحلة جديدة' : 'New Trip'}</span>
                 </button>
               )}
+              {ownerWorkspacePage === 'settings' && activeTab !== 'ads' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('ads')}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2233] hover:border-[#EE5426] hover:text-[#EE5426] cursor-pointer whitespace-nowrap"
+                >
+                  <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isAr ? 'النمو والإعلانات' : 'Growth & Ads'}</span>
+                </button>
+              )}
+              {ownerWorkspacePage === 'settings' && activeTab === 'ads' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('design')}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2233] hover:border-[#EE5426] hover:text-[#EE5426] cursor-pointer whitespace-nowrap"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isAr ? 'العودة للإعدادات' : 'Back to settings'}</span>
+                </button>
+              )}
             </div>
           </div>
-
-          {/* 5 Purpose-Built Workspace Tabs */}
-          <nav
-            aria-label="Owner workspaces"
-            className="px-4 sm:px-5 py-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-[#F8FAFC]/70"
-            dir={isAr ? 'rtl' : 'ltr'}
-          >
-            {[
-              {
-                id: 'overview' as OwnerTab,
-                icon: LayoutGrid,
-                label: isAr ? 'الملخص التنفيذي' : 'Overview',
-                count: smartTabIntel.overduePendingCount,
-                urgent: smartTabIntel.overduePendingCount > 0,
-              },
-              {
-                id: 'catalog' as OwnerTab,
-                icon: Users,
-                label: isAr ? 'الرحلات والموردين' : 'Catalog & Partners',
-                count: smartTabIntel.catalogPendingCount,
-                urgent: smartTabIntel.catalogPendingCount > 0,
-              },
-              {
-                id: 'copilot' as OwnerTab,
-                icon: Inbox,
-                label: isAr ? 'المراسلات والتواصل' : 'Inbox & Support',
-                count: smartTabIntel.copilotCount,
-                urgent: smartTabIntel.copilotCount > 0,
-              },
-              {
-                id: 'ads' as OwnerTab,
-                icon: Megaphone,
-                label: isAr ? 'النمو والإعلانات' : 'Growth & Ads',
-                count: 0,
-                urgent: false,
-              },
-              {
-                id: 'design' as OwnerTab,
-                icon: SlidersHorizontal,
-                label: isAr ? 'الواجهة وقنوات التواصل' : 'Storefront & Channels',
-                count: 0,
-                urgent: false,
-              },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isActive
-                      ? 'bg-[#0F2233] text-white shadow-xs'
-                      : 'text-[#475569] hover:bg-white hover:text-[#0F2233]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{tab.label}</span>
-                  {tab.count > 0 && (
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                        isActive
-                          ? 'bg-white/20 text-white'
-                          : tab.urgent
-                          ? 'bg-[#FEF3C7] text-[#B45309]'
-                          : 'bg-[#E2E8F0] text-[#334155]'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
 
           {/* Compact Actionable Priority Bar (Only when items need attention) */}
           {smartTabIntel.focusItems.length > 0 && (
@@ -2216,7 +2239,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => jumpToPriority(item.tab, item.catalogSubTab)}
+                  onClick={() => jumpToPriority(item.tab, item.catalogSubTab, item.id)}
                   className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     item.severity === 'high'
                       ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2]'
@@ -2236,7 +2259,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
         {/* ============================================================ */}
         {/* TAB 1: EXECUTIVE OVERVIEW                                    */}
         {/* ============================================================ */}
-        {activeTab === 'overview' && (
+        {activeTab === 'overview' && ownerWorkspacePage === 'today' && (
           <div className="space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
             {/* 4-Column Uniform Financial & Supply KPI Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2309,215 +2332,42 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
               />
             </div>
 
-            {/* Live Bookings & Payment Status Ledger */}
-            <section className="card-wasla p-0 overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <h2 className="text-base font-semibold text-[#0F2233]">
-                    {isAr ? 'أحدث الحجوزات وحالة الدفع (كاش / رابط دفع)' : 'Recent Bookings & Payment Status'}
-                  </h2>
-                  <p className="text-xs text-[#64748B] tabular-nums">
-                    {isAr
-                      ? `عرض أحدث ${recentOverviewBookings.length} من إجمالي ${bookings.length} حجز · اضغط على أي حجز لإدارة التذكرة والتوصيل`
-                      : `Showing latest ${recentOverviewBookings.length} of ${bookings.length} bookings · click any row to inspect ticket or dispatch`}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs font-semibold">
-                    {(
-                      [
-                        { id: 'all', label: isAr ? 'الكل' : 'All' },
-                        { id: 'Pending', label: isAr ? 'معلّق' : 'Pending' },
-                        { id: 'Confirmed', label: isAr ? 'مؤكد' : 'Confirmed' },
-                        { id: 'Completed', label: isAr ? 'مكتمل' : 'Completed' },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setOverviewBookingFilter(f.id)}
-                        className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer whitespace-nowrap ${
-                          overviewBookingFilter === f.id
-                            ? 'bg-white text-[#0F2233] shadow-xs'
-                            : 'text-[#64748B] hover:text-[#0F2233]'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('copilot')}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#EE5426] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
-                  >
-                    <span>{isAr ? 'فتح مركز المراسلات' : 'Open Inbox'}</span>
-                    <span aria-hidden="true">{isAr ? '←' : '→'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {recentOverviewBookings.length === 0 ? (
-                <div className="px-5 py-10 text-center space-y-2">
-                  <p className="text-sm font-medium text-[#0F2233]">
-                    {isAr ? 'لا توجد حجوزات مطابقة لهذا الفلتر حالياً.' : 'No bookings match this filter right now.'}
-                  </p>
-                  {overviewBookingFilter !== 'all' && (
-                    <button
-                      type="button"
-                      onClick={() => setOverviewBookingFilter('all')}
-                      className="text-xs font-semibold text-[#EE5426] hover:underline cursor-pointer"
-                    >
-                      {isAr ? 'عرض جميع الحجوزات' : 'Show all bookings'}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-start border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] font-semibold">
-                        <th className="py-2.5 px-4 text-start">{isAr ? 'المرجع والتاريخ' : 'Ref & Date'}</th>
-                        <th className="py-2.5 px-4 text-start">{isAr ? 'العميل والفندق' : 'Guest & Hotel'}</th>
-                        <th className="py-2.5 px-4 text-start">{isAr ? 'الرحلة والمورد' : 'Trip & Supplier'}</th>
-                        <th className="py-2.5 px-4 text-end">{isAr ? 'القيمة' : 'Gross'}</th>
-                        <th className="py-2.5 px-4 text-start">{isAr ? 'الدفع' : 'Payment'}</th>
-                        <th className="py-2.5 px-4 text-start">{isAr ? 'الحالة' : 'Status'}</th>
-                        <th className="py-2.5 px-4 text-end">{isAr ? 'إجراء' : 'Action'}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8F0]">
-                      {recentOverviewBookings.map((bk) => {
-                        const attention = getPendingAttentionInfo(bk);
-                        return (
-                          <tr
-                            key={bk.id}
-                            className={`transition-colors ${
-                              attention.needsAttention
-                                ? 'bg-[#FFFBEB]/80 hover:bg-[#FEF3C7]/60'
-                                : 'bg-white hover:bg-[#F8FAFC]'
-                            }`}
-                          >
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <div className="font-mono font-semibold text-[#0F2233] tabular-nums">{bk.id}</div>
-                              <div className="text-[11px] text-[#64748B] tabular-nums">{bk.date}</div>
-                            </td>
-                            <td className="py-3 px-4 max-w-[200px]">
-                              <div className="font-semibold text-[#0F2233] truncate">{bk.guestName}</div>
-                              <div className="text-[11px] text-[#64748B] truncate">{bk.hotel}</div>
-                            </td>
-                            <td className="py-3 px-4 max-w-[240px]">
-                              <div className="font-medium text-[#0F2233] truncate">{bk.tripTitle}</div>
-                              <div className="text-[11px] text-[#64748B] truncate">{bk.supplierName}</div>
-                            </td>
-                            <td className="py-3 px-4 text-end font-mono font-semibold text-[#0F2233] tabular-nums whitespace-nowrap">
-                              €{bk.grossEur}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap text-[#475569] font-medium">
-                              {paymentStatusLabel(bk.paymentStatus, isAr)}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <div className="flex flex-col gap-0.5">
-                                <span
-                                  className={`font-semibold ${
-                                    bk.status === 'Confirmed' || bk.status === 'Completed'
-                                      ? 'text-[#15803D]'
-                                      : bk.status === 'Pending'
-                                      ? 'text-[#B45309]'
-                                      : 'text-[#B91C1C]'
-                                  }`}
-                                >
-                                  {bk.status}
-                                </span>
-                                {attention.needsAttention && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#B45309] tabular-nums">
-                                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                    <span>
-                                      {isAr
-                                        ? `يحتاج متابعة (${attention.elapsedLabel})`
-                                        : `Attention (${attention.elapsedLabel})`}
-                                    </span>
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3 px-4 text-end whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openOwnerBookingModal(bk, 'ticket')}
-                                  className="rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2233] hover:border-[#EE5426] hover:text-[#EE5426] transition-colors cursor-pointer"
-                                >
-                                  {isAr ? 'التذكرة' : 'Ticket'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openOwnerBookingModal(bk, 'edit')}
-                                  className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#475569] hover:text-[#0F2233] transition-colors cursor-pointer"
-                                >
-                                  {isAr ? 'تعديل' : 'Edit'}
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-
-            {/* Official Support Channels & Escalation Summary Strip */}
-            <section className="card-wasla p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <h2 className="text-sm font-semibold text-[#0F2233]">
-                  {isAr ? 'قنوات التواصل الرسمية ومركز الدعم' : 'Official Contact Channels & Support Desk'}
+            <section className="card-wasla p-5 space-y-4">
+              <div>
+                <h2 className="text-base font-semibold text-[#0F2233]">
+                  {isAr ? 'وصولات اليوم وغدًا' : "Today's and tomorrow's pickups"}
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569] tabular-nums">
-                  <span className="inline-flex items-center gap-1.5">
-                    <MessageCircle className="h-3.5 w-3.5 text-[#16A34A]" aria-hidden="true" />
-                    <span dir="ltr" className="font-mono font-medium text-[#0F2233]">
-                      {liveWhatsappDisplay}
-                    </span>
-                  </span>
-                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5 text-[#EE5426]" aria-hidden="true" />
-                    <span className="font-mono font-medium text-[#0F2233]">{liveContactEmail}</span>
-                  </span>
-                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                  <span>
-                    {isAr
-                      ? `${chats.length} محادثة · ${emailLogs.length} إيميل · ${newsletterEmails.length} مشترك`
-                      : `${chats.length} chat(s) · ${emailLogs.length} email(s) · ${newsletterEmails.length} subscriber(s)`}
-                  </span>
-                </div>
+                <p className="mt-1 text-xs text-[#64748B]">
+                  {isAr ? 'مرتبة حسب وقت الاستلام المسجل في الحجز.' : 'Sorted by the pickup time recorded on each booking.'}
+                </p>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('copilot')}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#0F2233] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#19354F] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isAr ? 'فتح مركز المراسلات' : 'Open Inbox & Support'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('design')}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2233] hover:border-[#EE5426] hover:text-[#EE5426] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isAr ? 'تعديل قنوات التواصل والعمولة' : 'Edit Contact Channels'}</span>
-                </button>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                {[
+                  { day: 'today' as const, entries: todaySchedule },
+                  { day: 'tomorrow' as const, entries: tomorrowSchedule },
+                ].map(({ day, entries }) => (
+                  <section key={day} className="min-w-0 overflow-hidden rounded-xl border border-[#C8C2B8]/45 bg-white/70 dark:border-[#334155] dark:bg-[#19354F]/70">
+                    <h3 className="px-4 py-3 text-sm font-semibold text-[#0F2233] dark:text-[#FAF4ED]">
+                      {day === 'today' ? (isAr ? 'اليوم' : 'Today') : (isAr ? 'غدًا' : 'Tomorrow')}
+                      <span className="ms-2 text-xs font-normal text-[#64748B] dark:text-[#CBD5E1]">{entries.length}</span>
+                    </h3>
+                    <div className="border-t border-[#C8C2B8]/35 dark:border-[#334155]">
+                      <OwnerBookingsTable
+                        bookings={entries}
+                        isAr={isAr}
+                        compact
+                        emptyMessage={day === 'today'
+                          ? (isAr ? 'لا توجد وصولات مجدولة اليوم.' : 'No pickups scheduled today.')
+                          : (isAr ? 'لا توجد وصولات مجدولة غدًا.' : 'No pickups scheduled tomorrow.')}
+                        onOpenBooking={(booking) => openOwnerBookingModal(booking, 'ticket')}
+                      />
+                    </div>
+                  </section>
+                ))}
               </div>
             </section>
           </div>
         )}
-
         {/* ============================================================ */}
         {/* TAB 2: CATALOG, SUPPLIERS, REVIEWS & TEAM ACCESS             */}
         {/* ============================================================ */}
@@ -2532,11 +2382,6 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                       id: 'trips' as CatalogSubTab,
                       label: isAr ? `الرحلات (${trips.length})` : `Trips (${trips.length})`,
                       pending: pendingTripsCount,
-                    },
-                    {
-                      id: 'suppliers' as CatalogSubTab,
-                      label: isAr ? `الموردين والمستحقات (${suppliers.length})` : `Suppliers (${suppliers.length})`,
-                      pending: pendingSuppliersCount,
                     },
                     {
                       id: 'reviews' as CatalogSubTab,
@@ -2579,16 +2424,6 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                 })}
               </div>
 
-              {catalogSubTab === 'trips' && onCreateTrip && (
-                <button
-                  type="button"
-                  onClick={() => setEditorState({ open: true, mode: 'create', trip: null })}
-                  className="btn-wasla-primary self-start sm:self-auto min-h-[38px] gap-1.5 rounded-lg px-4 py-2 text-xs cursor-pointer whitespace-nowrap"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>{isAr ? 'إنشاء رحلة جديدة' : 'Create New Trip'}</span>
-                </button>
-              )}
             </div>
 
             {/* SUB-TAB A: TRIPS CATALOG MANAGER */}
@@ -3501,6 +3336,101 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {ownerWorkspacePage === 'bookings' && (
+          <section className="card-wasla overflow-hidden" dir={isAr ? 'rtl' : 'ltr'}>
+            <div className="flex flex-col gap-4 border-b border-[#C8C2B8]/45 p-5">
+              <div>
+                <h2 className="text-base font-semibold text-[#0F2233] dark:text-[#FAF4ED]">
+                  {isAr ? 'كل الحجوزات' : 'All bookings'}
+                </h2>
+                <p className="mt-1 text-xs text-[#64748B] dark:text-[#CBD5E1]">
+                  {isAr
+                    ? `${matchingOwnerBookings.length} حجز مطابق · ${bookingsPerPage} حجزًا في الصفحة`
+                    : `${matchingOwnerBookings.length} matching bookings · ${bookingsPerPage} per page`}
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+                <label className="relative block w-full xl:max-w-sm">
+                  <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={bookingSearch}
+                    onChange={(event) => {
+                      setBookingSearch(event.target.value);
+                      setBookingPage(1);
+                    }}
+                    placeholder={isAr ? 'ابحث بالعميل أو الرحلة أو الفندق أو رقم الحجز' : 'Search guest, trip, hotel, or booking ID'}
+                    aria-label={isAr ? 'البحث في الحجوزات' : 'Search bookings'}
+                    className="min-h-11 w-full rounded-lg border border-[#C8C2B8]/60 bg-white py-2 ps-10 pe-3 text-sm text-[#0F2233] placeholder:text-[#64748B] focus:border-[#EE5426] focus:outline-none focus:ring-2 focus:ring-[#EE5426]/20 dark:border-[#334155] dark:bg-[#19354F] dark:text-[#FAF4ED]"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={isAr ? 'تصفية الحجوزات' : 'Filter bookings'}>
+                  {([
+                    ['all', isAr ? 'الكل' : 'All'],
+                    ['pending', isAr ? 'بانتظار التأكيد' : 'Pending'],
+                    ['assignment', isAr ? 'تعيين اليوم/غدًا' : 'Assignment'],
+                    ['payment', isAr ? 'متابعة الدفع' : 'Payment'],
+                    ['confirmed', isAr ? 'مؤكد' : 'Confirmed'],
+                    ['completed', isAr ? 'مكتمل' : 'Completed'],
+                    ['cancelled', isAr ? 'ملغي' : 'Cancelled'],
+                  ] as const).map(([filter, label]) => (
+                    <button
+                      key={filter}
+                      type="button"
+                      aria-pressed={bookingFilter === filter}
+                      onClick={() => {
+                        setBookingFilter(filter);
+                        setBookingPage(1);
+                      }}
+                      className={`min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${bookingFilter === filter
+                        ? 'border-[#0F2233] bg-[#0F2233] text-white dark:border-[#EE5426] dark:bg-[#EE5426]'
+                        : 'border-[#C8C2B8]/55 bg-white text-[#475569] hover:border-[#EE5426] hover:text-[#EE5426] dark:border-[#334155] dark:bg-[#19354F] dark:text-[#CBD5E1]'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <OwnerBookingsTable
+              bookings={paginatedOwnerBookings}
+              isAr={isAr}
+              emptyMessage={isAr ? 'لا توجد حجوزات مطابقة.' : 'No bookings match these filters.'}
+              onOpenBooking={(booking) => openOwnerBookingModal(booking, 'ticket')}
+            />
+            {matchingOwnerBookings.length > 0 && (
+              <div className="flex flex-col gap-3 border-t border-[#C8C2B8]/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[#64748B] dark:text-[#CBD5E1]">
+                  {isAr
+                    ? `عرض ${(bookingPage - 1) * bookingsPerPage + 1}–${Math.min(bookingPage * bookingsPerPage, matchingOwnerBookings.length)} من ${matchingOwnerBookings.length}`
+                    : `Showing ${(bookingPage - 1) * bookingsPerPage + 1}–${Math.min(bookingPage * bookingsPerPage, matchingOwnerBookings.length)} of ${matchingOwnerBookings.length}`}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={bookingPage <= 1}
+                    onClick={() => setBookingPage((page) => Math.max(1, page - 1))}
+                    className="min-h-10 rounded-lg border border-[#C8C2B8]/60 bg-white px-3 text-xs font-semibold text-[#0F2233] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#334155] dark:bg-[#19354F] dark:text-[#FAF4ED]"
+                  >
+                    {isAr ? 'السابق' : 'Previous'}
+                  </button>
+                  <span className="min-w-20 text-center text-xs text-[#64748B] dark:text-[#CBD5E1]">
+                    {isAr ? `صفحة ${bookingPage} من ${bookingPageCount}` : `Page ${bookingPage} of ${bookingPageCount}`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={bookingPage >= bookingPageCount}
+                    onClick={() => setBookingPage((page) => Math.min(bookingPageCount, page + 1))}
+                    className="min-h-10 rounded-lg border border-[#C8C2B8]/60 bg-white px-3 text-xs font-semibold text-[#0F2233] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#334155] dark:bg-[#19354F] dark:text-[#FAF4ED]"
+                  >
+                    {isAr ? 'التالي' : 'Next'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         {/* ============================================================ */}
@@ -6613,5 +6543,6 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
         </div>
       )}
     </div>
+    </OwnerWorkspaceShell>
   );
 };
