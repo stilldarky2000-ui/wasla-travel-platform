@@ -471,6 +471,8 @@ function normalizeRemoteTripImages(trip: Trip, fallbackImages?: string[]): strin
   return [categoryFallback];
 }
 
+const REPO_MANAGED_PHOTO_TRIP_ID = 'orange-bay-small-group';
+
 function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
   if (!remoteTrips || remoteTrips.length === 0) return [];
   const starterById = new Map<string, Trip>(TRIPS.map((t) => [t.id, t]));
@@ -508,13 +510,20 @@ function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
         name: isStaleLuxorStarterCopy ? starter.name : rt.name ?? starter.name,
         duration: isStaleLuxorStarterCopy ? starter.duration : rt.duration ?? starter.duration,
         pickup: isStaleLuxorStarterCopy ? starter.pickup : rt.pickup ?? starter.pickup,
-        images: hasCustomDataImage
-          ? normalizeRemoteTripImages(rt, starter.images)
-          : starter.images,
+        // Orange Bay photos are managed in the repo: always use the built-in set and captions,
+        // whatever images the stored document carries.
+        images:
+          rt.id === REPO_MANAGED_PHOTO_TRIP_ID
+            ? starter.images
+            : hasCustomDataImage
+              ? normalizeRemoteTripImages(rt, starter.images)
+              : starter.images,
         galleryCaptions:
-          hasCustomDataImage && Array.isArray(rt.galleryCaptions) && rt.galleryCaptions.length > 0
-            ? rt.galleryCaptions
-            : starter.galleryCaptions,
+          rt.id === REPO_MANAGED_PHOTO_TRIP_ID
+            ? starter.galleryCaptions
+            : hasCustomDataImage && Array.isArray(rt.galleryCaptions) && rt.galleryCaptions.length > 0
+              ? rt.galleryCaptions
+              : starter.galleryCaptions,
         departureTimes:
           !isStaleLuxorStarterCopy && rt.departureTimes !== undefined
             ? rt.departureTimes
