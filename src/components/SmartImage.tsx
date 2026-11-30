@@ -23,6 +23,8 @@ interface SmartImageProps {
   loading?: 'lazy' | 'eager';
   sizes?: string;
   placeholderLabel?: string;
+  /** 'contain' shows the whole photo (no cropping) over a blurred copy of itself. Default 'cover'. */
+  fit?: 'cover' | 'contain';
 }
 
 export const SmartImage: React.FC<SmartImageProps> = ({
@@ -33,6 +35,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   loading = 'lazy',
   sizes,
   placeholderLabel,
+  fit = 'cover',
 }) => {
   const safeFallback =
     fallbackSrc && fallbackSrc.trim().length > 0
@@ -135,7 +138,17 @@ export const SmartImage: React.FC<SmartImageProps> = ({
         </div>
       ) : (
         <>
-          {backdropSrc && (
+          {fit === 'contain' && (
+            <img
+              src={activeSrc}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl"
+            />
+          )}
+          {backdropSrc && fit !== 'contain' && (
             <img
               src={backdropSrc}
               alt=""
@@ -156,7 +169,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
             referrerPolicy="no-referrer"
             onLoad={() => markLoaded(activeSrc)}
             onError={handleError}
-            className={`relative h-full w-full object-cover transition-[opacity,transform] duration-200 ease-out ${
+            className={`relative h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} transition-[opacity,transform] duration-200 ease-out ${
               isCurrentLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />

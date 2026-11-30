@@ -874,6 +874,7 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                   src={galleryImages[safeImgIdx]}
                   alt={getCaptionForImage(safeImgIdx)}
                   loading="eager"
+                  fit="contain"
                   className="h-full w-full"
                   placeholderLabel={title}
                 />
@@ -3327,6 +3328,7 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                 src={galleryImages[safeImgIdx]}
                 alt={getCaptionForImage(safeImgIdx)}
                 loading="eager"
+                fit="contain"
                 className="h-full w-full"
                 placeholderLabel={title}
               />
