@@ -471,7 +471,7 @@ function normalizeRemoteTripImages(trip: Trip, fallbackImages?: string[]): strin
   return [categoryFallback];
 }
 
-const REPO_MANAGED_PHOTO_TRIP_ID = 'orange-bay-small-group';
+const REPO_MANAGED_PHOTO_TRIP_IDS = new Set(['orange-bay-small-group', 'hurghada-diving-snorkeling-boat']);
 
 function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
   if (!remoteTrips || remoteTrips.length === 0) return [];
@@ -510,16 +510,16 @@ function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
         name: isStaleLuxorStarterCopy ? starter.name : rt.name ?? starter.name,
         duration: isStaleLuxorStarterCopy ? starter.duration : rt.duration ?? starter.duration,
         pickup: isStaleLuxorStarterCopy ? starter.pickup : rt.pickup ?? starter.pickup,
-        // Orange Bay photos are managed in the repo: always use the built-in set and captions,
+        // Orange Bay and the diving boat photos are managed in the repo: always use the built-in set and captions,
         // whatever images the stored document carries.
         images:
-          rt.id === REPO_MANAGED_PHOTO_TRIP_ID
+          REPO_MANAGED_PHOTO_TRIP_IDS.has(rt.id)
             ? starter.images
             : hasCustomDataImage
               ? normalizeRemoteTripImages(rt, starter.images)
               : starter.images,
         galleryCaptions:
-          rt.id === REPO_MANAGED_PHOTO_TRIP_ID
+          REPO_MANAGED_PHOTO_TRIP_IDS.has(rt.id)
             ? starter.galleryCaptions
             : hasCustomDataImage && Array.isArray(rt.galleryCaptions) && rt.galleryCaptions.length > 0
               ? rt.galleryCaptions
