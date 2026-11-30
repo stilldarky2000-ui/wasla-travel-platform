@@ -482,12 +482,17 @@ function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
     if (starter) {
       // Keep current bundle asset URLs for starter trips unless remote carries genuine custom/uploaded media
       const rawImages = Array.isArray(rt.images) ? rt.images : [];
+      const starterImages = new Set(starter.images || []);
+      // A site-relative path the starter catalog does not carry is a catalog edit made through
+      // the owner panel (it accepts "/..." entries). Without this it was dropped on load and the
+      // starter photos came back, so a gallery change looked like it never saved.
       const hasCustomDataImage = rawImages.some(
         (img) =>
           typeof img === 'string' &&
           (img.startsWith('data:') ||
             (/^https?:\/\//i.test(img) &&
-              !/^https?:\/\/(?:localhost|127\.0\.0\.1|ais-dev-|ais-pre-)/i.test(img)))
+              !/^https?:\/\/(?:localhost|127\.0\.0\.1|ais-dev-|ais-pre-)/i.test(img)) ||
+            (img.startsWith('/assets/') && !starterImages.has(img)))
       );
       const remoteHasRichDesc = Boolean(rt.fullDescription?.en || rt.fullDescription?.ar);
       const remoteHasItinerary = Array.isArray(rt.itinerary) && rt.itinerary.length > 0;
