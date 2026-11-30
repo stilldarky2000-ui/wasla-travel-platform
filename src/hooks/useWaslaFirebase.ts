@@ -471,7 +471,7 @@ function normalizeRemoteTripImages(trip: Trip, fallbackImages?: string[]): strin
   return [categoryFallback];
 }
 
-const REPO_MANAGED_PHOTO_TRIP_IDS = new Set(['orange-bay-small-group', 'hurghada-diving-snorkeling-boat']);
+const REPO_MANAGED_PHOTO_TRIP_IDS = new Set(['orange-bay-small-group', 'hurghada-diving-snorkeling-boat', 'luxor-valley-small-van']);
 
 function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
   if (!remoteTrips || remoteTrips.length === 0) return [];
