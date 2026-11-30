@@ -2859,7 +2859,7 @@ export const TRIPS: Trip[] = [
     category: 'historical',
     destination: 'Luxor',
     images: [
-      '/assets/aistudio/luxor/hero-luxor.webp',
+      '/assets/aistudio/luxor/luxor-hero-v2.webp',
       '/assets/aistudio/luxor/01-karnak-sphinxes.webp',
       '/assets/aistudio/luxor/02-karnak-columns-guest.webp',
       '/assets/aistudio/luxor/03-karnak-columns-walk.webp',
@@ -2874,7 +2874,7 @@ export const TRIPS: Trip[] = [
       '/assets/aistudio/luxor/12-hatshepsut-walk.webp',
       '/assets/aistudio/luxor/13-hatshepsut-steps.webp',
       '/assets/aistudio/luxor/14-hatshepsut-map.webp',
-      '/assets/aistudio/luxor/15-hatshepsut-camera.webp',
+      '/assets/aistudio/luxor/15-luxor-temple-crowd.webp',
       '/assets/aistudio/luxor/16-hatshepsut-steps-guest.webp',
       '/assets/aistudio/luxor/17-falcon-statue.webp',
       '/assets/aistudio/luxor/18-luxor-obelisk.webp',
@@ -2888,9 +2888,9 @@ export const TRIPS: Trip[] = [
     ],
     galleryCaptions: [
       {
-        en: 'Colossal statues at a Luxor temple entrance with visitors gathered below',
-        ar: 'تماثيل ضخمة عند مدخل معبد الأقصر وزوار يتجمعون في الأسفل',
-        de: 'Kolossalstatuen am Eingang des Luxor-Tempels, davor versammelte Besucher',
+        en: 'A guest with a camera below the terraces of Hatshepsut\'s temple',
+        ar: 'ضيفة تحمل كاميرا أسفل مدرجات معبد حتشبسوت',
+        de: 'Eine Besucherin mit Kamera unterhalb der Terrassen des Hatschepsut-Tempels',
       },
       {
         en: 'A row of ram-headed sphinx statues along the avenue at Karnak',
@@ -2963,9 +2963,9 @@ export const TRIPS: Trip[] = [
         de: 'Eine Besucherin mit Karte vor den Felsen am Hatschepsut-Tempel',
       },
       {
-        en: 'A guest with a camera below the terraces of Hatshepsut\'s temple',
-        ar: 'ضيفة تحمل كاميرا أسفل مدرجات معبد حتشبسوت',
-        de: 'Eine Besucherin mit Kamera unterhalb der Terrassen des Hatschepsut-Tempels',
+        en: 'Colossal statues and the colonnade of Luxor Temple with visitors gathered in front',
+        ar: 'تماثيل ضخمة وأعمدة معبد الأقصر مع زوار يتجمعون أمامها',
+        de: 'Kolossalstatuen und die Kolonnade des Luxor-Tempels mit davor versammelten Besuchern',
       },
       {
         en: 'A visitor on the steps of Hatshepsut\'s temple',
