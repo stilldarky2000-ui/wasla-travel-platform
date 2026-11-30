@@ -356,10 +356,12 @@ export const OwnerTripEditorModal: React.FC<OwnerTripEditorModalProps> = ({
     setUploadNote('Optimizing & converting photo to WebP...');
     try {
       const processed: string[] = [];
+      let tooLarge = 0;
       for (const file of files.slice(0, 5)) {
         if (!file.type.startsWith('image/')) continue;
         const { dataUrl } = await optimizeTripImage(file);
         if (dataUrl && dataUrl.length <= 245000) processed.push(dataUrl);
+        else if (dataUrl) tooLarge += 1;
       }
       const nextAdded = processed.slice(0, Math.max(0, 20 - images.length));
       setImages((prev) => [...prev, ...nextAdded].slice(0, 20));
@@ -367,9 +369,16 @@ export const OwnerTripEditorModal: React.FC<OwnerTripEditorModalProps> = ({
         ...prev,
         ...nextAdded.map(() => ({ en: '', ar: '', de: '' })),
       ].slice(0, 20));
-      setUploadNote(
-        processed.length > 0 ? `Added ${processed.length} optimized WebP image(s).` : 'Select JPG/PNG/WebP images.'
-      );
+      if (tooLarge > 0) {
+        setUploadNote(
+          `${tooLarge} photo(s) were too large to store and were skipped. Use a smaller photo or reduce its size first.` +
+            (processed.length > 0 ? ` Added ${processed.length} optimized WebP image(s).` : '')
+        );
+      } else {
+        setUploadNote(
+          processed.length > 0 ? `Added ${processed.length} optimized WebP image(s).` : 'Select JPG/PNG/WebP images.'
+        );
+      }
     } catch {
       setUploadNote('Could not process selected photo.');
     } finally {

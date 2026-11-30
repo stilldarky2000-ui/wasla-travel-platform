@@ -1,0 +1,8 @@
+# Cloudflare Pages reads this file (firebase.json is not used on Pages).
+# Photos get a short cache because they will be replaced; hashed code files keep Pages' defaults.
+/assets/aistudio/*
+  Cache-Control: public, max-age=86400, must-revalidate
+/sw.js
+  Cache-Control: no-cache
+/og-cover.jpg
+  Cache-Control: public, max-age=86400, must-revalidate

@@ -52,11 +52,6 @@ import { PostTripReviewModal } from './components/TripReview';
 import { WaslaLogo } from './components/brand/WaslaLogo';
 import { WaslaMapsProvider } from './components/WaslaHotelMapPicker';
 import { WhatsAppInquiryModal } from './components/WhatsAppInquiryModal';
-import {
-  PrivateMaintenanceGate,
-  isPrivateGateUnlocked,
-  lockPrivateGate,
-} from './components/PrivateMaintenanceGate';
 
 import { OperationsDesk } from './components/portals/OperationsDesk';
 import { OwnerControl } from './components/portals/OwnerControl';
@@ -101,7 +96,6 @@ import {
 type WorkspaceRole = 'storefront' | 'operations' | 'supplier' | 'owner';
 
 export default function App() {
-  const [isSiteUnlocked, setIsSiteUnlocked] = useState<boolean>(() => isPrivateGateUnlocked());
   const [workspace, setWorkspace] = useState<WorkspaceRole>('storefront');
   const [lang, setLang] = useState<Lang>('en');
   const [, setLocalePackVersion] = useState(0);
@@ -1146,10 +1140,6 @@ export default function App() {
       ? publicSettings.heroSubDe
       : publicSettings.heroSubEn;
 
-  if (!isSiteUnlocked) {
-    return <PrivateMaintenanceGate onUnlock={() => setIsSiteUnlocked(true)} />;
-  }
-
   return (
     <WaslaMapsProvider lang={lang}>
     <div
@@ -1160,28 +1150,6 @@ export default function App() {
           : 'wasla-storefront-root bg-[#FFFFFF] text-[#0F2233]'
       }`}
     >
-      {/* Discreet Owner Private Gate Control Banner */}
-      <div
-        dir="rtl"
-        className="sticky top-0 z-[60] flex items-center justify-between gap-3 border-b border-[#EE5426]/40 bg-[#0F2233] px-4 py-2 text-xs text-slate-200 shadow-md"
-      >
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="font-semibold text-white">🔒 وضع الإغلاق مفعّل للجمهور</span>
-          <span className="hidden sm:inline text-slate-400">— أنت تتصفح حالياً بصلاحية الإدارة</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            lockPrivateGate();
-            setIsSiteUnlocked(false);
-          }}
-          className="btn-wasla-primary gap-1.5 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer"
-        >
-          <Lock className="h-3.5 w-3.5" />
-          <span>قفل الموقع مجدداً</span>
-        </button>
-      </div>
       {quotaExceeded && (
         <div
           role="alert"
