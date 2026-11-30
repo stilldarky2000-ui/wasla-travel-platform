@@ -2527,8 +2527,8 @@ export const TRIPS: Trip[] = [
     category: 'sea',
     destination: 'Hurghada',
     images: [
-      '/assets/aistudio/diving-boat/hero-diving.webp',
-      '/assets/aistudio/diving-boat/02-boat-deck.webp',
+      '/assets/aistudio/diving-boat/hero-diving-v2.webp',
+      '/assets/aistudio/diving-boat/01-reef-line.webp',
       '/assets/aistudio/diving-boat/03-jump-in.webp',
       '/assets/aistudio/diving-boat/04-wave-snorkel.webp',
       '/assets/aistudio/diving-boat/05-wetsuit-selfie.webp',
@@ -2539,14 +2539,14 @@ export const TRIPS: Trip[] = [
     ],
     galleryCaptions: [
       {
-        en: 'Two divers swimming over a colourful Red Sea coral reef',
-        ar: 'غواصان يسبحان فوق شعاب البحر الأحمر المرجانية الملونة',
-        de: 'Zwei Taucher schweben über einem bunten Korallenriff im Roten Meer',
-      },
-      {
         en: 'Two divers with their tanks on the dive deck, ready to enter the water',
         ar: 'غواصان بمعداتهما على سطح مركب الغوص قبل النزول للمياه',
         de: 'Zwei Taucher mit Flaschen auf dem Tauchdeck, bereit zum Einstieg',
+      },
+      {
+        en: 'Two divers swimming over a colourful Red Sea coral reef',
+        ar: 'غواصان يسبحان فوق شعاب البحر الأحمر المرجانية الملونة',
+        de: 'Zwei Taucher schweben über einem bunten Korallenriff im Roten Meer',
       },
       {
         en: 'A diver stepping off the boat into the sea',
