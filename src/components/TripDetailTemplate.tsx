@@ -63,12 +63,17 @@ import {
   sanitizeBookingId,
 } from '../hooks/useBookingReviewVerification';
 import { detectGuestCountry } from '../lib/nationalityDetect';
-import { printWaslaBoardingVoucher } from '../lib/printVoucher';
+// Voucher printing (lib/printVoucher, which pulls in qrcode) is loaded on
+// demand via dynamic import at the print call site below.
 import { shareTripItem } from '../lib/shareTrip';
 import { SmartImage, preloadImageUrl } from './SmartImage';
 import { TripReview } from './TripReview';
 import { WaslaBrandMark } from './WaslaBrandMark';
-import { WaslaHotelMapPicker } from './WaslaHotelMapPicker';
+// The hotel map picker (and with it @vis.gl/react-google-maps) is code-split:
+// it loads on demand when the booking form renders it.
+const WaslaHotelMapPicker = React.lazy(() =>
+  import('./WaslaHotelMapPicker').then((m) => ({ default: m.WaslaHotelMapPicker }))
+);
 
 export interface BookingRequest {
   id: string;
@@ -1975,33 +1980,35 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                     {isOperatorConfirmed ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          printWaslaBoardingVoucher(
-                            {
-                              bookingId: confirmedRequest.id,
-                              status: 'Confirmed',
-                              tripTitle: confirmedRequest.tripTitle,
-                              destination: confirmedRequest.destination,
-                              date: confirmedRequest.date,
-                              tripStartTime: confirmedRequest.tripStartTime,
-                              hotel: confirmedRequest.hotel,
-                              roomNumber: confirmedRequest.roomNumber,
-                              guestName: confirmedRequest.guestName,
-                              guestCountry: confirmedRequest.guestCountry,
-                              guestLang: confirmedRequest.guestLang,
-                              guideLanguage: confirmedRequest.guideLanguage,
-                              adults: confirmedRequest.adults,
-                              children: confirmedRequest.children,
-                              infants: confirmedRequest.infants,
-                              totalEur: confirmedRequest.totalEur,
-                              currency,
-                              whatsapp: confirmedRequest.whatsapp,
-                              email: confirmedRequest.email,
-                              notes: confirmedRequest.notes,
-                            },
-                            lang
-                          )
-                        }
+                        onClick={() => {
+                          void import('../lib/printVoucher').then((m) =>
+                            m.printWaslaBoardingVoucher(
+                              {
+                                bookingId: confirmedRequest.id,
+                                status: 'Confirmed',
+                                tripTitle: confirmedRequest.tripTitle,
+                                destination: confirmedRequest.destination,
+                                date: confirmedRequest.date,
+                                tripStartTime: confirmedRequest.tripStartTime,
+                                hotel: confirmedRequest.hotel,
+                                roomNumber: confirmedRequest.roomNumber,
+                                guestName: confirmedRequest.guestName,
+                                guestCountry: confirmedRequest.guestCountry,
+                                guestLang: confirmedRequest.guestLang,
+                                guideLanguage: confirmedRequest.guideLanguage,
+                                adults: confirmedRequest.adults,
+                                children: confirmedRequest.children,
+                                infants: confirmedRequest.infants,
+                                totalEur: confirmedRequest.totalEur,
+                                currency,
+                                whatsapp: confirmedRequest.whatsapp,
+                                email: confirmedRequest.email,
+                                notes: confirmedRequest.notes,
+                              },
+                              lang
+                            )
+                          );
+                        }}
                         className="min-h-[40px] w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#16A34A] bg-[#F0FDF4] px-4 py-2 text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] transition-colors cursor-pointer"
                       >
                         <Printer className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
@@ -2679,7 +2686,8 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                 ) : (
                   <>
                     <div className="space-y-1.5">
-                      <WaslaHotelMapPicker
+                      <React.Suspense fallback={<div aria-busy="true" className="min-h-[68px]" />}>
+                        <WaslaHotelMapPicker
                         value={hotel}
                         onChange={setHotel}
                         destination={trip.destination}
@@ -2690,7 +2698,8 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                         lang={lang}
                         label={t.modalHotelLabel}
                         placeholder={t.modalHotelPlaceholder}
-                      />
+                        />
+                      </React.Suspense>
                       <div className="space-y-1 pt-0.5">
                         <p className="text-xs font-medium text-[#475569] leading-snug">
                           {tText(trip.pickup, lang)}

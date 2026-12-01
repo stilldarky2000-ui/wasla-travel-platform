@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { APIProvider, useMapsLibrary } from '@vis.gl/react-google-maps';
+import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Building2, Check, Loader2, MapPin, Search, Sparkles, X } from 'lucide-react';
 import { Lang } from '../data/i18n';
 import {
@@ -8,12 +8,6 @@ import {
   getZoneTransferFeePerPerson,
   getZoneTransferLabel,
 } from '../data/marketplaceData';
-
-const INITIAL_ENV_KEY =
-  (typeof process !== 'undefined' &&
-    (process.env.GOOGLE_MAPS_PLATFORM_KEY as string | undefined)) ||
-  (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ||
-  '';
 
 // Regional coordinates used solely for Places API (New) locationBias (no map rendered)
 const REGIONAL_CENTERS: Record<DestinationRegion, { lat: number; lng: number }> = {
@@ -194,41 +188,6 @@ export function detectRedSeaTransferZone(text: string): string {
   }
   return 'hurghada';
 }
-
-export const WaslaMapsProvider: React.FC<{
-  lang: Lang;
-  children: React.ReactNode;
-}> = ({ lang, children }) => {
-  const [apiKey, setApiKey] = useState<string>(INITIAL_ENV_KEY);
-
-  useEffect(() => {
-    if (apiKey) return;
-    let cancelled = false;
-    fetch('/api/maps-config')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { apiKey?: string } | null) => {
-        if (!cancelled && data?.apiKey) {
-          setApiKey(data.apiKey);
-        }
-      })
-      .catch(() => {
-        // Ignore network errors if offline
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [apiKey]);
-
-  if (!apiKey) {
-    return <>{children}</>;
-  }
-
-  return (
-    <APIProvider apiKey={apiKey} language={lang} region="EG">
-      {children}
-    </APIProvider>
-  );
-};
 
 export interface WaslaHotelMapPickerProps {
   value: string;

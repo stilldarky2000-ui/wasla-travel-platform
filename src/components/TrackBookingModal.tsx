@@ -33,11 +33,8 @@ import {
   sanitizeBookingId,
 } from '../hooks/useBookingReviewVerification';
 import { db } from '../lib/firebase';
-import {
-  downloadWaslaVoucherImage,
-  generateVoucherQrDataUrl,
-  printWaslaBoardingVoucher,
-} from '../lib/printVoucher';
+// Voucher printing/QR tooling (lib/printVoucher, which pulls in qrcode) is
+// loaded on demand via dynamic import at each call site below.
 import {
   formatPickupSpotByLang,
   normalizeWhatsAppDigits,
@@ -181,9 +178,11 @@ export const TrackBookingModal: React.FC<TrackBookingModalProps> = ({
       setQrDataUrl('');
       return;
     }
-    void generateVoucherQrDataUrl(liveReceipt.id).then((url) => {
-      if (active) setQrDataUrl(url);
-    });
+    void import('../lib/printVoucher')
+      .then((m) => m.generateVoucherQrDataUrl(liveReceipt.id))
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      });
     return () => {
       active = false;
     };
@@ -828,7 +827,11 @@ export const TrackBookingModal: React.FC<TrackBookingModalProps> = ({
                       <>
                         <button
                           type="button"
-                          onClick={() => printWaslaBoardingVoucher(voucherPayload, lang)}
+                          onClick={() => {
+                            void import('../lib/printVoucher').then((m) =>
+                              m.printWaslaBoardingVoucher(voucherPayload, lang)
+                            );
+                          }}
                           className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#16A34A] bg-[#F0FDF4] px-3.5 text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] cursor-pointer"
                         >
                           <Printer className="h-3.5 w-3.5 text-[#15803D]" />
@@ -845,7 +848,11 @@ export const TrackBookingModal: React.FC<TrackBookingModalProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => downloadWaslaVoucherImage(voucherPayload, lang)}
+                          onClick={() => {
+                            void import('../lib/printVoucher').then((m) =>
+                              m.downloadWaslaVoucherImage(voucherPayload, lang)
+                            );
+                          }}
                           className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#0F2233]/25 bg-white px-3.5 text-xs font-bold text-[#0F2233] hover:bg-[#FAF4ED] cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5 text-[#EE5426]" />

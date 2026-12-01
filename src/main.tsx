@@ -1,7 +1,15 @@
 import './preamble';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
-import { GuestConversationPage } from './components/conversations/ConversationPanel';
+import { lazy, Suspense } from 'react';
+
+// The guest conversation page is a separate surface: code-split it out of the
+// storefront's initial bundle and load it only when it is actually opened.
+const GuestConversationPage = lazy(() =>
+  import('./components/conversations/ConversationPanel').then((m) => ({
+    default: m.GuestConversationPage,
+  }))
+);
 import {BrandThemeProvider} from './context/BrandThemeContext';
 import './index.css';
 
@@ -55,7 +63,13 @@ console.error = (...args: unknown[]) => {
 
 createRoot(document.getElementById('root')!).render(
   <BrandThemeProvider>
-    {new URLSearchParams(window.location.search).has('conversation') ? <GuestConversationPage /> : <App />}
+    {new URLSearchParams(window.location.search).has('conversation') ? (
+      <Suspense fallback={null}>
+        <GuestConversationPage />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </BrandThemeProvider>
 );
 

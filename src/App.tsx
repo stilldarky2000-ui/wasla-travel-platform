@@ -13,6 +13,7 @@ import {
   Heart,
   LayoutDashboard,
   Lock,
+  Loader2,
   LogOut,
   Mail,
   MapPin,
@@ -50,12 +51,26 @@ import { BookingRequest, TripDetailModal } from './components/TripDetailModal';
 import { TripExplorer } from './components/TripExplorer';
 import { PostTripReviewModal } from './components/TripReview';
 import { WaslaLogo } from './components/brand/WaslaLogo';
-import { WaslaMapsProvider } from './components/WaslaHotelMapPicker';
+import { WaslaMapsProvider } from './components/WaslaMapsProvider';
 import { WhatsAppInquiryModal } from './components/WhatsAppInquiryModal';
 
-import { OperationsDesk } from './components/portals/OperationsDesk';
-import { OwnerControl } from './components/portals/OwnerControl';
-import { SupplierPortal } from './components/portals/SupplierPortal';
+// Owner/admin surfaces are code-split: they (and the heavy libraries they pull
+// in, such as recharts) load on demand instead of shipping in the public bundle.
+const OperationsDesk = React.lazy(() =>
+  import('./components/portals/OperationsDesk').then((m) => ({ default: m.OperationsDesk }))
+);
+const OwnerControl = React.lazy(() =>
+  import('./components/portals/OwnerControl').then((m) => ({ default: m.OwnerControl }))
+);
+const SupplierPortal = React.lazy(() =>
+  import('./components/portals/SupplierPortal').then((m) => ({ default: m.SupplierPortal }))
+);
+
+const PortalLoadingFallback: React.FC = () => (
+  <div className="flex min-h-[50vh] items-center justify-center" aria-busy="true">
+    <Loader2 className="h-6 w-6 animate-spin text-[#EE5426]" aria-hidden="true" />
+  </div>
+);
 import { I18N, Lang } from './data/i18n';
 import { ensureLocalePack } from './data/localePacks';
 import {
@@ -1419,7 +1434,8 @@ export default function App() {
       )}
 
       {workspace === 'operations' && (effectiveRole === 'owner' || effectiveRole === 'operations') && (
-        <OperationsDesk
+        <React.Suspense fallback={<PortalLoadingFallback />}>
+          <OperationsDesk
           bookings={bookings}
           trips={trips}
           suppliers={suppliers}
@@ -1443,11 +1459,13 @@ export default function App() {
           onSendChatMessage={handleSendChatMessage}
           onCreateChat={(chat) => void createChatInDb(chat)}
           onUpdateComplaint={handleUpdateComplaint}
-        />
+          />
+        </React.Suspense>
       )}
 
       {workspace === 'supplier' && (effectiveRole === 'owner' || effectiveRole === 'supplier') && (
-        <SupplierPortal
+        <React.Suspense fallback={<PortalLoadingFallback />}>
+          <SupplierPortal
           trips={trips}
           bookings={bookings}
           suppliers={suppliers}
@@ -1459,11 +1477,13 @@ export default function App() {
           onAddTrip={handleAddSupplierTrip}
           onUpdateTrip={updateTripInDb}
           onUpdateBooking={handleUpdateBooking}
-        />
+          />
+        </React.Suspense>
       )}
 
       {workspace === 'owner' && effectiveRole === 'owner' && (
-        <OwnerControl
+        <React.Suspense fallback={<PortalLoadingFallback />}>
+          <OwnerControl
           trips={trips}
           bookings={bookings}
           suppliers={suppliers}
@@ -1503,7 +1523,8 @@ export default function App() {
           onCreateChat={(chat) => void createChatInDb(chat)}
           onUpdateSupplierStatus={(id, status) => void updateSupplierStatusInDb(id, status)}
           onDeleteSupplier={(id) => void deleteSupplierInDb(id)}
-        />
+          />
+        </React.Suspense>
       )}
 
       {workspace === 'storefront' && (
