@@ -81,7 +81,7 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2233]/70 p-3 sm:p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F2233]/70 p-3 sm:p-4 backdrop-blur-xs"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"

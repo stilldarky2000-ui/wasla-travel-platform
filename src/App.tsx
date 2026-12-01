@@ -2040,11 +2040,6 @@ export default function App() {
                       de: 'Keine versteckten Aufschläge',
                     },
                     {
-                      en: 'Free cancellation up to 24 hours before the trip',
-                      ar: 'إلغاء مجاني حتى 24 ساعة قبل الرحلة',
-                      de: 'Kostenlose Stornierung bis 24 Stunden vor der Tour',
-                    },
-                    {
                       en: 'Pay cash on pickup',
                       ar: 'كاش عند الاستلام',
                       de: 'Bar vor Ort',
@@ -2927,6 +2922,7 @@ export default function App() {
             onSelectRelatedTrip={openTripDetail}
             onToggleFavorite={handleToggleFavoriteTrip}
             onOpenPostTripReview={handleOpenVerifiedReview}
+            onOpenPolicies={() => openPolicies('terms')}
             onClose={closeTripDetail}
             onSubmitBooking={handleCustomerBooking}
           />

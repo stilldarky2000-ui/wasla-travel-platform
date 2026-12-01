@@ -22,6 +22,7 @@ interface TripDetailModalProps {
   onSelectRelatedTrip?: (trip: Trip) => void;
   onToggleFavorite?: (trip: Trip) => void;
   onOpenPostTripReview?: (trip: Trip, bookingId?: string) => void;
+  onOpenPolicies?: () => void;
   onClose: () => void;
   onSubmitBooking: (request: BookingRequest) => Promise<void> | void;
 }
@@ -42,6 +43,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
   onSelectRelatedTrip,
   onToggleFavorite,
   onOpenPostTripReview,
+  onOpenPolicies,
   onClose,
   onSubmitBooking,
 }) => {
@@ -84,6 +86,7 @@ export const TripDetailModal: React.FC<TripDetailModalProps> = ({
         onSelectRelatedTrip={onSelectRelatedTrip}
         onToggleFavorite={onToggleFavorite}
         onOpenPostTripReview={onOpenPostTripReview}
+        onOpenPolicies={onOpenPolicies}
         onClose={onClose}
         onSubmitBooking={onSubmitBooking}
       />

@@ -1,4 +1,8 @@
-import { CANCELLATION_POLICY_COPY } from '../data/bookingPolicyCopy';
+import {
+  CANCELLATION_BOX_COPY,
+  CANCELLATION_POLICY_LINK_COPY,
+  MARSA_PERMIT_BOX_COPY,
+} from '../data/bookingPolicyCopy';
 import { createBookingReference } from '../lib/bookingReference';
 import { optimizeImageToWebP } from '../lib/imageOptimization';
 import React, { useEffect, useRef, useState } from 'react';
@@ -110,6 +114,7 @@ export interface TripDetailTemplateProps {
   onSelectRelatedTrip?: (trip: Trip) => void;
   onToggleFavorite?: (trip: Trip) => void;
   onOpenPostTripReview?: (trip: Trip, bookingId?: string) => void;
+  onOpenPolicies?: () => void;
   onClose: () => void;
   onSubmitBooking: (request: BookingRequest) => Promise<void> | void;
 }
@@ -173,6 +178,7 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
   onSelectRelatedTrip,
   onToggleFavorite,
   onOpenPostTripReview,
+  onOpenPolicies,
   onClose,
   onSubmitBooking,
 }) => {
@@ -874,7 +880,6 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                   src={galleryImages[safeImgIdx]}
                   alt={getCaptionForImage(safeImgIdx)}
                   loading="eager"
-                  fit="contain"
                   className="h-full w-full"
                   placeholderLabel={title}
                 />
@@ -1241,17 +1246,6 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{t.modalPayAfter}</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                        {tText(
-                          {
-                            en: 'Free cancellation up to 24 hours before the trip',
-                            ar: 'إلغاء مجاني حتى 24 ساعة قبل الرحلة',
-                            de: 'Kostenlose Stornierung bis 24 Stunden vor der Tour',
-                          },
-                          lang
-                        )}
-                      </span>
               </div>
             </section>
 
@@ -2154,21 +2148,41 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-[11.5px] font-medium text-[#475569]">
-                    {tText(
-                      CANCELLATION_POLICY_COPY,
-                      lang
+                  <div className="space-y-1">
+                    <p className="text-[11.5px] font-medium text-[#475569]">
+                      {tText(CANCELLATION_BOX_COPY, lang)}
+                      {' — '}
+                      {onOpenPolicies ? (
+                        <button
+                          type="button"
+                          onClick={onOpenPolicies}
+                          className="font-semibold text-[#0F2233] underline decoration-[#EE5426] decoration-2 underline-offset-2"
+                        >
+                          {tText(CANCELLATION_POLICY_LINK_COPY, lang)}
+                        </button>
+                      ) : (
+                        <span className="font-semibold text-[#0F2233]">
+                          {tText(CANCELLATION_POLICY_LINK_COPY, lang)}
+                        </span>
+                      )}
+                    </p>
+                    {(trip.id === 'marsa-alam-samadai-dolphin-house' ||
+                      trip.id === 'marsa-alam-mubarak-turtles') && (
+                      <p className="text-[11.5px] font-medium text-[#475569]">
+                        {tText(MARSA_PERMIT_BOX_COPY, lang)}
+                      </p>
                     )}
-                    {' · '}
-                    {tText(
-                      {
-                        en: 'Confirmation via WhatsApp',
-                        ar: 'التأكيد عبر واتساب',
-                        de: 'Bestätigung per WhatsApp',
-                      },
-                      lang
-                    )}
-                  </p>
+                    <p className="text-[11.5px] font-medium text-[#475569]">
+                      {tText(
+                        {
+                          en: 'Confirmation via WhatsApp',
+                          ar: 'التأكيد عبر واتساب',
+                          de: 'Bestätigung per WhatsApp',
+                        },
+                        lang
+                      )}
+                    </p>
+                  </div>
                   <div className="flex items-center gap-2 pt-1 text-[11px] font-semibold">
                     <span className={bookingStep === 1 ? 'text-[#EE5426]' : 'text-[#64748B]'}>
                       1 ·{' '}
@@ -3328,7 +3342,6 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                 src={galleryImages[safeImgIdx]}
                 alt={getCaptionForImage(safeImgIdx)}
                 loading="eager"
-                fit="contain"
                 className="h-full w-full"
                 placeholderLabel={title}
               />
