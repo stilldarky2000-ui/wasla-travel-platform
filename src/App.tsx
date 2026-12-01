@@ -307,6 +307,12 @@ export default function App() {
   );
   const liveTripsById = useMemo(() => new Map(liveTrips.map((trip) => [trip.id, trip])), [liveTrips]);
 
+  // Seed-first render: once any approved trip is on screen the catalog
+  // sections show it right away; skeletons are only for a still-loading
+  // catalog with nothing to show yet. (Direct-link resolution keeps waiting
+  // for the remote publication state via tripsLoading itself.)
+  const catalogLoading = tripsLoading && liveTrips.length === 0;
+
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const tomorrowIso = useMemo(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10), []);
 
@@ -2222,7 +2228,7 @@ export default function App() {
                   variant="cards"
                   isRtl={isRtl}
                   ariaLabel={t.sectionHurghadaMarsa}
-                  isLoading={tripsLoading}
+                  isLoading={catalogLoading}
                   headerTitle={
                     <h2 className="font-display text-2xl sm:text-[32px] font-semibold tracking-[-0.02em] leading-tight text-[#0F2233]">
                       {t.sectionHurghadaMarsa}
@@ -2254,7 +2260,7 @@ export default function App() {
                   variant="cards"
                   isRtl={isRtl}
                   ariaLabel={t.sectionCairoLuxor}
-                  isLoading={tripsLoading}
+                  isLoading={catalogLoading}
                   headerTitle={
                     <h2 className="font-display text-2xl sm:text-[32px] font-semibold tracking-[-0.02em] leading-tight text-[#0F2233]">
                       {t.sectionCairoLuxor}
@@ -2430,7 +2436,7 @@ export default function App() {
                     t={t}
                     isRtl={isRtl}
                     currency={currency}
-                    isLoading={tripsLoading}
+                    isLoading={catalogLoading}
                     favoriteTripIds={visibleFavoriteTripIds}
                     onToggleFavorite={handleToggleFavoriteTrip}
                     activeDateRange={normalizedDateRange}

@@ -608,6 +608,22 @@ function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
   return [...customTrips, ...mergedStarters];
 }
 
+/**
+ * Seed-first public catalog: the storefront paints the built-in catalog
+ * immediately, limited to the owner's fixed Approved list from
+ * getCatalogApprovalStatus, while the one-time public server fetch runs.
+ * Paused/Rejected starter trips (e.g. the frozen balloon) are excluded, so
+ * they never appear, not even in the first paint. The fetch result still
+ * replaces this seed wholesale through keepOnlyFirestoreApprovedTrips, so
+ * Firestore remains the only publication authority for the final catalog.
+ */
+function buildSeedFirstPublicCatalog(): Trip[] {
+  return TRIPS.filter((trip) => getCatalogApprovalStatus(trip.id) === 'Approved').map((trip) => ({
+    ...trip,
+    approvalStatus: 'Approved' as const,
+  }));
+}
+
 
 function sanitizeBookingForFirestore(
   booking: PlatformBooking,
@@ -1674,6 +1690,10 @@ export function useWaslaFirebase() {
       // read quota. Require a server response so cached approvals cannot revive trips.
       // The active guard stops a late public result from overwriting the
       // staff catalog if the visitor signs in while the fetch is in flight.
+      // Seed-first render: paint the built-in Approved catalog now; the fetch
+      // below still decides the final published set and clears this seed if
+      // it fails, exactly as an empty first load behaved before.
+      setTrips(buildSeedFirstPublicCatalog());
       let publicFetchActive = true;
       unsubscribers.push(() => {
         publicFetchActive = false;
