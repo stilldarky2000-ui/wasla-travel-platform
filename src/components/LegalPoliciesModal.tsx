@@ -1,4 +1,4 @@
-import { PAYMENT_POLICY_COPY, CANCELLATION_POLICY_COPY } from '../data/bookingPolicyCopy';
+import { PAYMENT_POLICY_COPY } from '../data/bookingPolicyCopy';
 import React, { useEffect, useState } from 'react';
 import {
   Banknote,
@@ -189,7 +189,11 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
                 </h3>
                 <p>
                   {tText(
-                    CANCELLATION_POLICY_COPY,
+                    {
+                      en: 'Free cancellation up to 24 hours before the trip start time shown on your booking. Cancellations within 24 hours of the start time are charged at the full trip price. On the Marsa Alam trips, marine park permits are arranged in advance and are not refundable once issued. If you neither cancel nor appear at pickup, the booking is treated as completed and the full trip price applies.',
+                      ar: 'إلغاء مجاني حتى 24 ساعة قبل موعد بداية الرحلة المكتوب في حجزك. الإلغاء خلال آخر 24 ساعة قبل البداية يُحسب بسعر الرحلة الكامل. في رحلات مرسى علم، تصاريح المحمية البحرية تُجهَّز مقدمًا ولا تُسترد بعد إصدارها. إذا لم تُلغِ ولم تحضر في موعد الاستلام، يُحتسب الحجز مكتملًا ويُطبَّق سعر الرحلة الكامل.',
+                      de: 'Kostenlose Stornierung bis 24 Stunden vor der auf Ihrer Buchung angegebenen Startzeit der Tour. Bei einer Stornierung innerhalb von 24 Stunden vor der Startzeit wird der volle Tourpreis berechnet. Bei den Touren nach Marsa Alam gilt: Genehmigungen für den Meerespark werden im Voraus beschafft und sind nach Ausstellung nicht erstattungsfähig. Wenn Sie weder stornieren noch zur Abholung erscheinen, gilt die Buchung als abgeschlossen und der volle Tourpreis wird berechnet.',
+                    },
                     lang
                   )}
                 </p>

@@ -1784,9 +1784,9 @@ export default function App() {
                           <span className="sm:hidden">
                             {tText(
                               {
-                                en: 'Request your trip; our team confirms availability and price. Cash on pickup, with a 10% deposit for Cairo, Luxor and speedboat trips via a link we send manually.',
-                                ar: 'أرسل طلب الرحلة، وفريقنا يؤكد التوفر والسعر. الدفع كاش عند الاستلام، مع عربون 10% للقاهرة والأقصر والسبيد بوت عبر رابط نرسله يدويًا.',
-                                de: 'Tour anfragen; unser Team bestätigt Verfügbarkeit und Preis. Barzahlung bei Abholung; für Kairo, Luxor und Speedboot-Touren 10 % Anzahlung über einen manuell zugesandten Link.',
+                                en: 'Boat trips, desert safaris and Luxor days with hand-picked local operators. Nothing to pay today; cash on pickup.',
+                                ar: 'رحلات بحرية وسفاري وأيام في الأقصر مع مشغلين محليين مختارين بعناية. لا دفع اليوم، والدفع كاش عند الاستلام.',
+                                de: 'Bootstouren, Wüstensafaris und Luxor-Tage mit handverlesenen lokalen Veranstaltern. Heute nichts zu bezahlen; Barzahlung bei Abholung.',
                               },
                               lang
                             )}
@@ -2045,9 +2045,9 @@ export default function App() {
                       de: 'Kostenlose Stornierung bis 24 Stunden vor der Tour',
                     },
                     {
-                      en: 'Cash on pickup · selected trips: 10% deposit',
-                      ar: 'كاش عند الاستلام · عربون 10% لرحلات محددة',
-                      de: 'Bar bei Abholung · ausgewählte Touren: 10 % Anzahlung',
+                      en: 'Pay cash on pickup',
+                      ar: 'كاش عند الاستلام',
+                      de: 'Bar vor Ort',
                     },
                   ].map((item) => (
                     <span key={item.en} className="inline-flex items-center gap-1.5">

@@ -202,7 +202,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     heroTitleLine1: 'Hurghada excursions in small groups,',
     heroTitleLine2: 'booked without the guesswork.',
     heroLede:
-      'Boat trips, desert safaris and Luxor days with hand-picked local operators, confirmed personally by the owner. Payment follows manual availability and price confirmation; a 10% deposit is required for Cairo, Luxor and speedboat trips.',
+      'Boat trips, desert safaris and Luxor days with hand-picked local operators, confirmed personally by the owner. Nothing to pay today; you pay cash when we pick you up.',
     searchDestinationLabel: 'Destination',
     searchActivityLabel: 'Activity',
     searchDateLabel: 'Date',
@@ -375,7 +375,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     heroTitleLine1: 'رحلات الغردقة بمجموعات صغيرة،',
     heroTitleLine2: 'محجوزة بدون أي حيرة.',
     heroLede:
-      'رحلات بحرية وسفاري صحراوية وأيام في الأقصر مع مشغلين محليين مختارين بعناية، بيأكدها المالك بنفسه. الدفع بعد التأكيد اليدوي للتوفر والسعر؛ عربون 10% للقاهرة والأقصر والسبيد بوت.',
+      'رحلات بحرية وسفاري صحراوية وأيام في الأقصر مع مشغلين محليين مختارين بعناية، بيأكدها المالك بنفسه. لا دفع اليوم، والدفع كاش عند الاستلام.',
     searchDestinationLabel: 'الوجهة',
     searchActivityLabel: 'النشاط',
     searchDateLabel: 'التاريخ',
@@ -548,7 +548,7 @@ const BASE_I18N: Record<'en' | 'ar' | 'de', Translations> = {
     heroTitleLine1: 'Hurghada Ausflüge in kleinen Gruppen,',
     heroTitleLine2: 'gebucht ohne Rätselraten.',
     heroLede:
-      'Bootstouren, Wüstensafaris und Luxor-Tage mit handverlesenen lokalen Veranstaltern, vom Inhaber persönlich bestätigt. Die Zahlung folgt nach manueller Verfügbarkeits- und Preisbestätigung; für Kairo, Luxor und Schnellboottouren sind 10 % Anzahlung erforderlich.',
+      'Bootstouren, Wüstensafaris und Luxor-Tage mit handverlesenen lokalen Veranstaltern, vom Inhaber persönlich bestätigt. Heute zahlen Sie nichts; die Barzahlung erfolgt bei der Abholung.',
     searchDestinationLabel: 'Reiseziel',
     searchActivityLabel: 'Aktivität',
     searchDateLabel: 'Datum',
