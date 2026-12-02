@@ -32,27 +32,50 @@ import {
 } from 'lucide-react';
 import { Carousel } from './components/Carousel';
 import { ContactSupportSection } from './components/ContactSupportSection';
-import { CustomTripModal, CustomTripSubmission } from './components/CustomTripModal';
-import { FavoritesModal } from './components/FavoritesModal';
+import type { CustomTripSubmission } from './components/CustomTripModal';
 import { HowItWorksSection } from './components/HowItWorksSection';
 import { LanguageSelector } from './components/LanguageSelector';
-import { LegalPoliciesModal, LegalPolicyTab } from './components/LegalPoliciesModal';
-import { MomentsModal } from './components/MomentsModal';
+import type { LegalPolicyTab } from './components/LegalPoliciesModal';
 import { MomentsReviewCarousel } from './components/MomentsReviewCarousel';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
-import { PortalAuthModal } from './components/PortalAuthModal';
 
 import { SmartImage } from './components/SmartImage';
 import { StorefrontFaq } from './components/StorefrontFaq';
 import { ThemeSwitch } from './components/ThemeSwitch';
-import { TrackBookingModal } from './components/TrackBookingModal';
 import { TripCard } from './components/TripCard';
-import { BookingRequest, TripDetailModal } from './components/TripDetailModal';
+import type { BookingRequest } from './components/TripDetailModal';
 import { TripExplorer } from './components/TripExplorer';
-import { PostTripReviewModal } from './components/TripReview';
 import { WaslaLogo } from './components/brand/WaslaLogo';
-import { WaslaMapsProvider } from './components/WaslaMapsProvider';
-import { WhatsAppInquiryModal } from './components/WhatsAppInquiryModal';
+
+// Modals and secondary surfaces are code-split so the initial storefront load
+// only downloads above-the-fold UI and defers heavy detail/booking/review bundles.
+const CustomTripModal = React.lazy(() =>
+  import('./components/CustomTripModal').then((m) => ({ default: m.CustomTripModal }))
+);
+const FavoritesModal = React.lazy(() =>
+  import('./components/FavoritesModal').then((m) => ({ default: m.FavoritesModal }))
+);
+const LegalPoliciesModal = React.lazy(() =>
+  import('./components/LegalPoliciesModal').then((m) => ({ default: m.LegalPoliciesModal }))
+);
+const MomentsModal = React.lazy(() =>
+  import('./components/MomentsModal').then((m) => ({ default: m.MomentsModal }))
+);
+const PortalAuthModal = React.lazy(() =>
+  import('./components/PortalAuthModal').then((m) => ({ default: m.PortalAuthModal }))
+);
+const TrackBookingModal = React.lazy(() =>
+  import('./components/TrackBookingModal').then((m) => ({ default: m.TrackBookingModal }))
+);
+const TripDetailModal = React.lazy(() =>
+  import('./components/TripDetailModal').then((m) => ({ default: m.TripDetailModal }))
+);
+const PostTripReviewModal = React.lazy(() =>
+  import('./components/TripReview').then((m) => ({ default: m.PostTripReviewModal }))
+);
+const WhatsAppInquiryModal = React.lazy(() =>
+  import('./components/WhatsAppInquiryModal').then((m) => ({ default: m.WhatsAppInquiryModal }))
+);
 
 // Owner/admin surfaces are code-split: they (and the heavy libraries they pull
 // in, such as recharts) load on demand instead of shipping in the public bundle.
@@ -290,7 +313,7 @@ export default function App() {
     dismissNewBookingAlert,
     toggleSoundMuted,
     testBookingAlert,
-  } = useWaslaFirebase();
+  } = useWaslaFirebase({ prioritizeStaffListeners: workspace !== 'storefront' });
 
   const pausedSupplierNames = useMemo(
     () => new Set(suppliers.filter((s) => s.status === 'Paused').map((s) => s.name)),
@@ -1162,7 +1185,6 @@ export default function App() {
       : publicSettings.heroSubEn;
 
   return (
-    <WaslaMapsProvider lang={lang}>
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
       className={`min-h-screen overflow-x-hidden transition-colors duration-200 ${
@@ -2795,56 +2817,64 @@ export default function App() {
           </button>
 
           {/* Legal, Payment & GDPR Policies Center */}
-          <LegalPoliciesModal
-            open={policiesOpen}
-            initialTab={policiesTab}
-            lang={lang}
-            isRtl={isRtl}
-            whatsappNumber={publicSettings.whatsappNumber}
-            contactEmail={publicSettings.email}
-            onClose={() => setPoliciesOpen(false)}
-          />
+          {policiesOpen && (
+            <React.Suspense fallback={null}>
+              <LegalPoliciesModal
+                open={policiesOpen}
+                initialTab={policiesTab}
+                lang={lang}
+                isRtl={isRtl}
+                whatsappNumber={publicSettings.whatsappNumber}
+                contactEmail={publicSettings.email}
+                onClose={() => setPoliciesOpen(false)}
+              />
+            </React.Suspense>
+          )}
 
           {/* Dedicated Track My Booking Modal */}
-          <TrackBookingModal
-            open={trackBookingOpen}
-            lang={lang}
-            isRtl={isRtl}
-            currency={currency}
-            whatsappNumber={publicSettings.whatsappNumber}
-            contactEmail={publicSettings.email}
-            initialBookingId={initialTrackBookingId}
-            bookingRequests={customerRequests}
-            platformBookings={bookings}
-            trips={liveTrips}
-            onOpenPostTripReview={(reviewTrip, bookingId) => {
-              setTrackBookingOpen(false);
-              setInitialTrackBookingId('');
-              handleOpenVerifiedReview(reviewTrip, bookingId);
-            }}
-            onClose={() => {
-              setTrackBookingOpen(false);
-              setInitialTrackBookingId('');
-              if (typeof window !== 'undefined') {
-                const nextUrl = new URL(window.location.href);
-                if (
-                  nextUrl.searchParams.has('track') ||
-                  nextUrl.searchParams.has('voucher') ||
-                  nextUrl.searchParams.has('booking')
-                ) {
-                  nextUrl.searchParams.delete('track');
-                  nextUrl.searchParams.delete('voucher');
-                  nextUrl.searchParams.delete('booking');
-                  const qs = nextUrl.searchParams.toString();
-                  window.history.replaceState(
-                    null,
-                    '',
-                    `${nextUrl.pathname}${qs ? `?${qs}` : ''}${nextUrl.hash}`
-                  );
-                }
-              }
-            }}
-          />
+          {trackBookingOpen && (
+            <React.Suspense fallback={null}>
+              <TrackBookingModal
+                open={trackBookingOpen}
+                lang={lang}
+                isRtl={isRtl}
+                currency={currency}
+                whatsappNumber={publicSettings.whatsappNumber}
+                contactEmail={publicSettings.email}
+                initialBookingId={initialTrackBookingId}
+                bookingRequests={customerRequests}
+                platformBookings={bookings}
+                trips={liveTrips}
+                onOpenPostTripReview={(reviewTrip, bookingId) => {
+                  setTrackBookingOpen(false);
+                  setInitialTrackBookingId('');
+                  handleOpenVerifiedReview(reviewTrip, bookingId);
+                }}
+                onClose={() => {
+                  setTrackBookingOpen(false);
+                  setInitialTrackBookingId('');
+                  if (typeof window !== 'undefined') {
+                    const nextUrl = new URL(window.location.href);
+                    if (
+                      nextUrl.searchParams.has('track') ||
+                      nextUrl.searchParams.has('voucher') ||
+                      nextUrl.searchParams.has('booking')
+                    ) {
+                      nextUrl.searchParams.delete('track');
+                      nextUrl.searchParams.delete('voucher');
+                      nextUrl.searchParams.delete('booking');
+                      const qs = nextUrl.searchParams.toString();
+                      window.history.replaceState(
+                        null,
+                        '',
+                        `${nextUrl.pathname}${qs ? `?${qs}` : ''}${nextUrl.hash}`
+                      );
+                    }
+                  }
+                }}
+              />
+            </React.Suspense>
+          )}
 
           {/* Floating Saved Favorites Dock (Desktop only to prevent mobile bottom bar stacking) */}
           {favoriteTrips.length > 0 && (
@@ -2900,146 +2930,167 @@ export default function App() {
             </div>
           )}
 
-          <FavoritesModal
-            open={favoritesModalOpen && favoriteTrips.length > 0}
-            trips={favoriteTrips}
-            lang={lang}
-            t={t}
-            currency={currency}
-            isRtl={isRtl}
-            onClose={() => setFavoritesModalOpen(false)}
-            onToggleFavorite={handleToggleFavoriteTrip}
-            onClearAll={() => {
-              setFavoriteTripIds([]);
-              setFavoritesModalOpen(false);
-            }}
-            onSelectTripForBooking={(trip) => {
-              setFavoritesModalOpen(false);
-              openTripDetail(trip);
-            }}
-          />
-
-          <TripDetailModal
-            trip={activeDetailTrip}
-            initialDate={normalizedDateRange.startDate || tomorrowIso}
-            whatsappNumber={publicSettings.whatsappNumber}
-            contactEmail={publicSettings.email}
-            lang={lang}
-            t={t}
-            currency={currency}
-            isFavorite={activeDetailTrip ? favoriteTripIds.includes(activeDetailTrip.id) : false}
-            bookingStatusById={bookingStatusById}
-            storefrontBookingRefs={storefrontBookingRefs}
-            relatedTrips={
-              activeDetailTrip
-                ? liveTrips
-                    .filter((tr) => tr.id !== activeDetailTrip.id)
-                    .sort((a, b) => {
-                      const aScore =
-                        (a.destination === activeDetailTrip.destination ? 2 : 0) +
-                        (a.category === activeDetailTrip.category ? 1 : 0);
-                      const bScore =
-                        (b.destination === activeDetailTrip.destination ? 2 : 0) +
-                        (b.category === activeDetailTrip.category ? 1 : 0);
-                      return bScore - aScore;
-                    })
-                    .slice(0, 3)
-                : []
-            }
-            onSelectRelatedTrip={openTripDetail}
-            onToggleFavorite={handleToggleFavoriteTrip}
-            onOpenPostTripReview={handleOpenVerifiedReview}
-            onOpenPolicies={() => openPolicies('terms')}
-            onClose={closeTripDetail}
-            onSubmitBooking={handleCustomerBooking}
-          />
-
-          {directReviewContext && (
-            <PostTripReviewModal
-              open={true}
-              trip={directReviewContext.trip}
-              lang={lang}
-              initialBookingId={directReviewContext.bookingId}
-              bookingStatusById={bookingStatusById}
-              onClose={() => {
-                setDirectReviewContext(null);
-                if (typeof window !== 'undefined') {
-                  const nextUrl = new URL(window.location.href);
-                  if (nextUrl.searchParams.has('review') || nextUrl.searchParams.has('bookingId')) {
-                    nextUrl.searchParams.delete('review');
-                    nextUrl.searchParams.delete('bookingId');
-                    const qs = nextUrl.searchParams.toString();
-                    window.history.replaceState(
-                      null,
-                      '',
-                      `${nextUrl.pathname}${qs ? `?${qs}` : ''}${nextUrl.hash}`
-                    );
-                  }
-                }
-              }}
-            />
+          {favoritesModalOpen && favoriteTrips.length > 0 && (
+            <React.Suspense fallback={null}>
+              <FavoritesModal
+                open={true}
+                trips={favoriteTrips}
+                lang={lang}
+                t={t}
+                currency={currency}
+                isRtl={isRtl}
+                onClose={() => setFavoritesModalOpen(false)}
+                onToggleFavorite={handleToggleFavoriteTrip}
+                onClearAll={() => {
+                  setFavoriteTripIds([]);
+                  setFavoritesModalOpen(false);
+                }}
+                onSelectTripForBooking={(trip) => {
+                  setFavoritesModalOpen(false);
+                  openTripDetail(trip);
+                }}
+              />
+            </React.Suspense>
           )}
 
-          <CustomTripModal
-            open={customTripOpen}
-            lang={lang}
-            whatsappNumber={publicSettings.whatsappNumber}
-            initialServices={customInitialServices}
-            onClose={() => setCustomTripOpen(false)}
-            onSubmit={handleCustomTripSubmit}
-          />
+          {activeDetailTrip && (
+            <React.Suspense fallback={null}>
+              <TripDetailModal
+                trip={activeDetailTrip}
+                initialDate={normalizedDateRange.startDate || tomorrowIso}
+                whatsappNumber={publicSettings.whatsappNumber}
+                contactEmail={publicSettings.email}
+                lang={lang}
+                t={t}
+                currency={currency}
+                isFavorite={favoriteTripIds.includes(activeDetailTrip.id)}
+                bookingStatusById={bookingStatusById}
+                storefrontBookingRefs={storefrontBookingRefs}
+                relatedTrips={liveTrips
+                  .filter((tr) => tr.id !== activeDetailTrip.id)
+                  .sort((a, b) => {
+                    const aScore =
+                      (a.destination === activeDetailTrip.destination ? 2 : 0) +
+                      (a.category === activeDetailTrip.category ? 1 : 0);
+                    const bScore =
+                      (b.destination === activeDetailTrip.destination ? 2 : 0) +
+                      (b.category === activeDetailTrip.category ? 1 : 0);
+                    return bScore - aScore;
+                  })
+                  .slice(0, 3)}
+                onSelectRelatedTrip={openTripDetail}
+                onToggleFavorite={handleToggleFavoriteTrip}
+                onOpenPostTripReview={handleOpenVerifiedReview}
+                onOpenPolicies={() => openPolicies('terms')}
+                onClose={closeTripDetail}
+                onSubmitBooking={handleCustomerBooking}
+              />
+            </React.Suspense>
+          )}
 
-          <MomentsModal
-            moments={mergedMoments}
-            activeIndex={activeMomentIndex}
-            trips={liveTrips}
-            lang={lang}
-            t={t}
-            isRtl={isRtl}
-            onChangeIndex={setActiveMomentIndex}
-            onClose={() => setActiveMomentIndex(null)}
-            onSelectTrip={openTripDetail}
-          />
+          {directReviewContext && (
+            <React.Suspense fallback={null}>
+              <PostTripReviewModal
+                open={true}
+                trip={directReviewContext.trip}
+                lang={lang}
+                initialBookingId={directReviewContext.bookingId}
+                bookingStatusById={bookingStatusById}
+                onClose={() => {
+                  setDirectReviewContext(null);
+                  if (typeof window !== 'undefined') {
+                    const nextUrl = new URL(window.location.href);
+                    if (nextUrl.searchParams.has('review') || nextUrl.searchParams.has('bookingId')) {
+                      nextUrl.searchParams.delete('review');
+                      nextUrl.searchParams.delete('bookingId');
+                      const qs = nextUrl.searchParams.toString();
+                      window.history.replaceState(
+                        null,
+                        '',
+                        `${nextUrl.pathname}${qs ? `?${qs}` : ''}${nextUrl.hash}`
+                      );
+                    }
+                  }
+                }}
+              />
+            </React.Suspense>
+          )}
 
-          <WhatsAppInquiryModal
-            open={whatsappOpen}
-            lang={lang}
-            isRtl={isRtl}
-            activeTripName={liveTrips[0] ? tText(
-              (liveTripsById.get(selectedExplorerTripId) || liveTrips[0]).name,
-              lang
-            ) : undefined}
-            whatsappNumber={publicSettings.whatsappNumber}
-            bookingRequests={customerRequests}
-            trips={liveTrips}
-            onOpenPostTripReview={(reviewTrip, bookingId) => {
-              setWhatsappOpen(false);
-              handleOpenVerifiedReview(reviewTrip, bookingId);
-            }}
-            onOpenTrackBooking={() => {
-              setWhatsappOpen(false);
-              setTrackBookingOpen(true);
-            }}
-            onClose={() => setWhatsappOpen(false)}
-          />
+          {customTripOpen && (
+            <React.Suspense fallback={null}>
+              <CustomTripModal
+                open={customTripOpen}
+                lang={lang}
+                whatsappNumber={publicSettings.whatsappNumber}
+                initialServices={customInitialServices}
+                onClose={() => setCustomTripOpen(false)}
+                onSubmit={handleCustomTripSubmit}
+              />
+            </React.Suspense>
+          )}
+
+          {activeMomentIndex !== null && (
+            <React.Suspense fallback={null}>
+              <MomentsModal
+                moments={mergedMoments}
+                activeIndex={activeMomentIndex}
+                trips={liveTrips}
+                lang={lang}
+                t={t}
+                isRtl={isRtl}
+                onChangeIndex={setActiveMomentIndex}
+                onClose={() => setActiveMomentIndex(null)}
+                onSelectTrip={openTripDetail}
+              />
+            </React.Suspense>
+          )}
+
+          {whatsappOpen && (
+            <React.Suspense fallback={null}>
+              <WhatsAppInquiryModal
+                open={whatsappOpen}
+                lang={lang}
+                isRtl={isRtl}
+                activeTripName={liveTrips[0] ? tText(
+                  (liveTripsById.get(selectedExplorerTripId) || liveTrips[0]).name,
+                  lang
+                ) : undefined}
+                whatsappNumber={publicSettings.whatsappNumber}
+                bookingRequests={customerRequests}
+                trips={liveTrips}
+                onOpenPostTripReview={(reviewTrip, bookingId) => {
+                  setWhatsappOpen(false);
+                  handleOpenVerifiedReview(reviewTrip, bookingId);
+                }}
+                onOpenTrackBooking={() => {
+                  setWhatsappOpen(false);
+                  setTrackBookingOpen(true);
+                }}
+                onClose={() => setWhatsappOpen(false)}
+              />
+            </React.Suspense>
+          )}
         </>
       )}
 
-      <PortalAuthModal
-        open={portalAuthOpen}
-        user={user}
-        effectiveRole={effectiveRole}
-        authError={authError}
-        ownAccessRequest={ownAccessRequest}
-        onSignIn={signInWithGoogle}
-        onSignOut={signOutUser}
-        onSubmitAccessRequest={submitAccessRequest}
-        onEnterPortal={handleEnterPortal}
-        onClose={() => setPortalAuthOpen(false)}
-      />
+      {portalAuthOpen && (
+        <React.Suspense fallback={null}>
+          <PortalAuthModal
+            open={portalAuthOpen}
+            user={user}
+            effectiveRole={effectiveRole}
+            authError={authError}
+            ownAccessRequest={ownAccessRequest}
+            onSignIn={signInWithGoogle}
+            onSignOut={signOutUser}
+            onSubmitAccessRequest={submitAccessRequest}
+            onEnterPortal={handleEnterPortal}
+            onClose={() => setPortalAuthOpen(false)}
+          />
+        </React.Suspense>
+      )}
       <OfflineIndicator lang={lang} />
     </div>
-    </WaslaMapsProvider>
   );
 }
 

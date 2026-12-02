@@ -1,45 +1,8 @@
 import { PAYMENT_POLICY_COPY, CANCELLATION_POLICY_COPY, CANCELLATION_SUMMARY_COPY, PAYMENT_SUMMARY_COPY } from './bookingPolicyCopy';
-import type { Lang, Translations } from './i18n';
+import { LANGUAGE_OPTIONS, type Lang, type LanguageOption, type LanguageRegion, type Translations } from './i18n';
 
-export type LanguageRegion = 'popular' | 'europe' | 'global';
-
-export interface LanguageOption {
-  code: Lang;
-  short: string;
-  nativeName: string;
-  englishName: string;
-  region: LanguageRegion;
-}
-
-export const LANGUAGE_OPTIONS: LanguageOption[] = [
-  // Popular / Core Tourism Markets
-  { code: 'en', short: 'EN', nativeName: 'English', englishName: 'English', region: 'popular' },
-  { code: 'ar', short: 'AR', nativeName: 'العربية', englishName: 'Arabic', region: 'popular' },
-  { code: 'de', short: 'DE', nativeName: 'Deutsch', englishName: 'German', region: 'popular' },
-  { code: 'ru', short: 'RU', nativeName: 'Русский', englishName: 'Russian', region: 'popular' },
-  { code: 'fr', short: 'FR', nativeName: 'Français', englishName: 'French', region: 'popular' },
-  // Europe
-  { code: 'es', short: 'ES', nativeName: 'Español', englishName: 'Spanish', region: 'europe' },
-  { code: 'it', short: 'IT', nativeName: 'Italiano', englishName: 'Italian', region: 'europe' },
-  { code: 'nl', short: 'NL', nativeName: 'Nederlands', englishName: 'Dutch', region: 'europe' },
-  { code: 'pl', short: 'PL', nativeName: 'Polski', englishName: 'Polish', region: 'europe' },
-  { code: 'pt', short: 'PT', nativeName: 'Português', englishName: 'Portuguese', region: 'europe' },
-  { code: 'uk', short: 'UK', nativeName: 'Українська', englishName: 'Ukrainian', region: 'europe' },
-  { code: 'cs', short: 'CS', nativeName: 'Čeština', englishName: 'Czech', region: 'europe' },
-  { code: 'sv', short: 'SV', nativeName: 'Svenska', englishName: 'Swedish', region: 'europe' },
-  { code: 'no', short: 'NO', nativeName: 'Norsk', englishName: 'Norwegian', region: 'europe' },
-  { code: 'da', short: 'DA', nativeName: 'Dansk', englishName: 'Danish', region: 'europe' },
-  { code: 'fi', short: 'FI', nativeName: 'Suomi', englishName: 'Finnish', region: 'europe' },
-  { code: 'ro', short: 'RO', nativeName: 'Română', englishName: 'Romanian', region: 'europe' },
-  { code: 'hu', short: 'HU', nativeName: 'Magyar', englishName: 'Hungarian', region: 'europe' },
-  { code: 'el', short: 'EL', nativeName: 'Ελληνικά', englishName: 'Greek', region: 'europe' },
-  // Global & Asia
-  { code: 'tr', short: 'TR', nativeName: 'Türkçe', englishName: 'Turkish', region: 'global' },
-  { code: 'zh', short: 'ZH', nativeName: '中文', englishName: 'Chinese', region: 'global' },
-  { code: 'ja', short: 'JA', nativeName: '日本語', englishName: 'Japanese', region: 'global' },
-  { code: 'ko', short: 'KO', nativeName: '한국어', englishName: 'Korean', region: 'global' },
-  { code: 'hi', short: 'HI', nativeName: 'हिन्दी', englishName: 'Hindi', region: 'global' },
-];
+export { LANGUAGE_OPTIONS };
+export type { LanguageOption, LanguageRegion };
 
 export type EuOnlyLang = 'fr' | 'es' | 'it' | 'nl' | 'pl' | 'pt' | 'cs' | 'sv' | 'ro';
 

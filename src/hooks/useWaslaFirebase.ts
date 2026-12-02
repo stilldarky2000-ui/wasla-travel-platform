@@ -65,6 +65,7 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
+  initialPublicSettingsSnapPromise,
 } from '../lib/firebase';
 import {
   optimizeTripImageDataUrl,
@@ -471,7 +472,12 @@ function normalizeRemoteTripImages(trip: Trip, fallbackImages?: string[]): strin
   return [categoryFallback];
 }
 
-const REPO_MANAGED_PHOTO_TRIP_IDS = new Set(['orange-bay-small-group', 'hurghada-diving-snorkeling-boat', 'luxor-valley-small-van']);
+const REPO_MANAGED_PHOTO_TRIP_IDS = new Set([
+  'orange-bay-small-group',
+  'hurghada-diving-snorkeling-boat',
+  'luxor-valley-small-van',
+  'cairo-pyramids-gem-day',
+]);
 
 function mergeTripsWithStarterCatalog(remoteTrips: Trip[]): Trip[] {
   if (!remoteTrips || remoteTrips.length === 0) return [];
@@ -874,7 +880,13 @@ function sanitizeTripReviewForFirestore(review: TripReviewRecord): Record<string
   });
 }
 
-export function useWaslaFirebase() {
+export interface UseWaslaFirebaseOptions {
+  /** Attach full staff listeners immediately (true when a staff portal is active). */
+  prioritizeStaffListeners?: boolean;
+}
+
+export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
+  const { prioritizeStaffListeners = false } = options;
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [effectiveRole, setEffectiveRole] = useState<EffectiveRole>('none');
@@ -907,10 +919,16 @@ export function useWaslaFirebase() {
     heroTheme: 'red-sea',
   });
   const [commissionRate, setCommissionRate] = useState<number>(15);
-  const [trips, setTrips] = useState<Trip[]>([]);
+  // Seed-first initial paint: render the curated Approved catalog immediately on frame 0
+  // while Firebase Auth and Firestore publication state settle in the background.
+  const [trips, setTrips] = useState<Trip[]>(() => buildSeedFirstPublicCatalog());
   const [tripsLoading, setTripsLoading] = useState<boolean>(true);
   const [firestoreSeeded, setFirestoreSeeded] = useState<boolean>(false);
   const [ownerInitComplete, setOwnerInitComplete] = useState<boolean>(false);
+  const usedInitialSettingsRef = useRef<boolean>(false);
+  const prioritizeStaffListenersRef = useRef<boolean>(prioritizeStaffListeners);
+  prioritizeStaffListenersRef.current = prioritizeStaffListeners;
+  const flushDeferredStaffRef = useRef<(() => void) | null>(null);
   const [bookings, setBookings] = useState<PlatformBooking[]>(INITIAL_BOOKINGS);
   const [suppliers, setSuppliers] = useState<SupplierProfile[]>(INITIAL_SUPPLIERS);
   const [chats, setChats] = useState<ChatThread[]>(INITIAL_CHATS);
@@ -1032,8 +1050,11 @@ export function useWaslaFirebase() {
     let active = true;
     void (async () => {
       try {
-        const snap = await getDoc(doc(db, 'public_settings', 'storefront'));
-        if (!active) return;
+        const snap = !usedInitialSettingsRef.current
+          ? ((usedInitialSettingsRef.current = true),
+            (await initialPublicSettingsSnapPromise) ?? (await getDoc(doc(db, 'public_settings', 'storefront'))))
+          : await getDoc(doc(db, 'public_settings', 'storefront'));
+        if (!active || !snap) return;
         if (snap.exists()) {
           const data = snap.data() as PublicStorefrontSettings;
           setPublicSettings({
@@ -1080,78 +1101,62 @@ export function useWaslaFirebase() {
     const seedIfEmpty = async () => {
       seedingLockRef.current = true;
       try {
-        // Ensure admin doc exists for bootstrapped owner so admin-based checks always resolve
-        try {
-          const adminSnap = await getDoc(doc(db, 'admins', ownerUid));
-          if (!adminSnap.exists()) {
-            await setDoc(doc(db, 'admins', ownerUid), {
-              uid: ownerUid,
-              email: ownerEmail,
-              createdAt: serverTimestamp(),
-            });
-          }
-        } catch (err) {
-          console.warn('Seed admins skipped:', err);
+        // Run initial existence checks in parallel instead of a slow sequential waterfall.
+        const [
+          adminSnap,
+          publicSettingsSnap,
+          ownerSettingsSnap,
+          existingTripsSnap,
+          existingSuppliers,
+          existingBookings,
+          existingChats,
+          existingComplaints,
+          existingLogs,
+          existingReviews,
+        ] = await Promise.all([
+          getDoc(doc(db, 'admins', ownerUid)).catch(() => null),
+          getDoc(doc(db, 'public_settings', 'storefront')).catch(() => null),
+          getDoc(doc(db, 'owner_settings', 'platform')).catch(() => null),
+          getDocs(query(collection(db, 'trips'), limit(1))).catch(() => null),
+          getDocs(query(collection(db, 'suppliers'), limit(1))).catch(() => null),
+          getDocs(query(collection(db, 'bookings'), limit(1))).catch(() => null),
+          getDocs(query(collection(db, 'chats'), limit(1))).catch(() => null),
+          getDocs(query(collection(db, 'complaints'), limit(1))).catch(() => null),
+          getDocs(query(collection(db, 'email_logs'), limit(1))).catch(() => null),
+          getDocs(query(collection(db, 'trip_reviews'), limit(1))).catch(() => null),
+        ]);
+
+        if (adminSnap && !adminSnap.exists()) {
+          await setDoc(doc(db, 'admins', ownerUid), {
+            uid: ownerUid,
+            email: ownerEmail,
+            createdAt: serverTimestamp(),
+          }).catch((err) => console.warn('Seed admins skipped:', err));
         }
 
-        // Public Storefront Settings
-        let publicExists = false;
-        try {
-          const publicSettingsSnap = await getDoc(doc(db, 'public_settings', 'storefront'));
-          publicExists = publicSettingsSnap.exists();
-        } catch (err) {
-          console.warn('Check public_settings skipped:', err);
-        }
-        if (!publicExists) {
-          try {
-            await setDoc(doc(db, 'public_settings', 'storefront'), {
-              whatsappNumber: SITE_CONFIG.whatsappNumber,
-              whatsappDisplay: SITE_CONFIG.whatsappDisplay,
-              email: SITE_CONFIG.email,
-              domain: SITE_CONFIG.domain,
-              airTicketsEnabled: false,
-              metaPixelId: '',
-              ga4Id: '',
-              tiktokPixelId: '',
-              updatedAt: serverTimestamp(),
-            });
-          } catch (err) {
-            console.warn('Seed public_settings skipped:', err);
-          }
+        if (publicSettingsSnap && !publicSettingsSnap.exists()) {
+          await setDoc(doc(db, 'public_settings', 'storefront'), {
+            whatsappNumber: SITE_CONFIG.whatsappNumber,
+            whatsappDisplay: SITE_CONFIG.whatsappDisplay,
+            email: SITE_CONFIG.email,
+            domain: SITE_CONFIG.domain,
+            airTicketsEnabled: false,
+            metaPixelId: '',
+            ga4Id: '',
+            tiktokPixelId: '',
+            updatedAt: serverTimestamp(),
+          }).catch((err) => console.warn('Seed public_settings skipped:', err));
         }
 
-        // Private Owner Settings
-        let ownerSettingsExists = false;
-        try {
-          const ownerSettingsSnap = await getDoc(doc(db, 'owner_settings', 'platform'));
-          ownerSettingsExists = ownerSettingsSnap.exists();
-        } catch (err) {
-          console.warn('Check owner_settings skipped:', err);
-        }
-        if (!ownerSettingsExists) {
-          try {
-            await setDoc(doc(db, 'owner_settings', 'platform'), {
-              commissionRate: 15,
-              updatedAt: serverTimestamp(),
-            });
-          } catch (err) {
-            console.warn('Seed owner_settings skipped:', err);
-          }
+        if (ownerSettingsSnap && !ownerSettingsSnap.exists()) {
+          await setDoc(doc(db, 'owner_settings', 'platform'), {
+            commissionRate: 15,
+            updatedAt: serverTimestamp(),
+          }).catch((err) => console.warn('Seed owner_settings skipped:', err));
         }
 
-        // Use the owner's catalog policy on an empty database; never restore individual deleted trips.
-        let existingTripIds = new Set<string>();
-        let shouldSeedStarterTrips = false;
-        try {
-          const existingTripsSnap = await getDocs(collection(db, 'trips'));
-          existingTripsSnap.docs.forEach((d) => existingTripIds.add(d.id));
-          shouldSeedStarterTrips = existingTripsSnap.empty;
-        } catch (err) {
-          console.warn('Check trips skipped:', err);
-        }
-        if (shouldSeedStarterTrips) {
+        if (existingTripsSnap?.empty) {
           for (const trip of TRIPS) {
-            if (existingTripIds.has(trip.id)) continue;
             try {
               await setDoc(doc(db, 'trips', trip.id), {
                 ...sanitizeTripForFirestore({ ...trip, approvalStatus: getCatalogApprovalStatus(trip.id) }),
@@ -1164,15 +1169,7 @@ export function useWaslaFirebase() {
           }
         }
 
-        // Suppliers Directory
-        let existingSuppliersEmpty = false;
-        try {
-          const existingSuppliers = await getDocs(query(collection(db, 'suppliers'), limit(1)));
-          existingSuppliersEmpty = existingSuppliers.empty;
-        } catch (err) {
-          console.warn('Check suppliers skipped:', err);
-        }
-        if (existingSuppliersEmpty) {
+        if (existingSuppliers?.empty) {
           for (const sup of INITIAL_SUPPLIERS) {
             try {
               await setDoc(doc(db, 'suppliers', sup.id), {
@@ -1186,19 +1183,7 @@ export function useWaslaFirebase() {
           }
         }
 
-        // Bookings & Verification Receipts
-        let existingBookingsEmpty = false;
-        let existingBookingsList: PlatformBooking[] = INITIAL_BOOKINGS;
-        try {
-          const existingBookings = await getDocs(collection(db, 'bookings'));
-          existingBookingsEmpty = existingBookings.empty;
-          if (!existingBookings.empty) {
-            existingBookingsList = existingBookings.docs.map((d) => d.data() as PlatformBooking);
-          }
-        } catch (err) {
-          console.warn('Check bookings skipped:', err);
-        }
-        if (existingBookingsEmpty) {
+        if (existingBookings?.empty) {
           for (const bk of INITIAL_BOOKINGS) {
             try {
               await setDoc(doc(db, 'bookings', bk.id), {
@@ -1209,54 +1194,26 @@ export function useWaslaFirebase() {
                     : serverTimestamp(),
                 updatedAt: serverTimestamp(),
               });
+              const safeBkId = sanitizeDocId(bk.id, 'WT');
+              await setDoc(doc(db, 'booking_receipts', safeBkId), {
+                ...buildBookingReceiptFields(bk),
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              }).catch(() => {});
+              if (isSupplierVisibleBookingStatus(bk.status) && bk.supplierUid) {
+                await setDoc(doc(db, 'supplier_dispatches', safeBkId), {
+                  ...buildSupplierDispatchFields(bk, bk.supplierUid),
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                }).catch(() => {});
+              }
             } catch (err) {
               console.warn(`Seed booking ${bk.id} skipped:`, err);
             }
           }
         }
 
-        // Seed missing zero-PII booking verification receipts & confirmed supplier dispatches
-        for (const bk of existingBookingsList) {
-          const safeBkId = sanitizeDocId(bk.id, 'WT');
-          try {
-            const rcptRef = doc(db, 'booking_receipts', safeBkId);
-            const rcptSnap = await getDoc(rcptRef);
-            if (!rcptSnap.exists()) {
-              await setDoc(rcptRef, {
-                ...buildBookingReceiptFields(bk),
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-            }
-          } catch {
-            // Non-fatal if receipt sync already exists
-          }
-          if (isSupplierVisibleBookingStatus(bk.status) && bk.supplierUid) {
-            try {
-              const dispRef = doc(db, 'supplier_dispatches', safeBkId);
-              const dispSnap = await getDoc(dispRef);
-              if (!dispSnap.exists()) {
-                await setDoc(dispRef, {
-                  ...buildSupplierDispatchFields(bk, bk.supplierUid),
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                });
-              }
-            } catch {
-              // Non-fatal if dispatch doc already exists
-            }
-          }
-        }
-
-        // Chats
-        let existingChatsEmpty = false;
-        try {
-          const existingChats = await getDocs(query(collection(db, 'chats'), limit(1)));
-          existingChatsEmpty = existingChats.empty;
-        } catch (err) {
-          console.warn('Check chats skipped:', err);
-        }
-        if (existingChatsEmpty) {
+        if (existingChats?.empty) {
           for (const ch of INITIAL_CHATS) {
             try {
               await setDoc(doc(db, 'chats', ch.id), {
@@ -1270,15 +1227,7 @@ export function useWaslaFirebase() {
           }
         }
 
-        // Complaints
-        let existingComplaintsEmpty = false;
-        try {
-          const existingComplaints = await getDocs(query(collection(db, 'complaints'), limit(1)));
-          existingComplaintsEmpty = existingComplaints.empty;
-        } catch (err) {
-          console.warn('Check complaints skipped:', err);
-        }
-        if (existingComplaintsEmpty) {
+        if (existingComplaints?.empty) {
           for (const cmp of INITIAL_COMPLAINTS) {
             try {
               await setDoc(doc(db, 'complaints', cmp.id), {
@@ -1291,15 +1240,7 @@ export function useWaslaFirebase() {
           }
         }
 
-        // Email Logs
-        let existingLogsEmpty = false;
-        try {
-          const existingLogs = await getDocs(query(collection(db, 'email_logs'), limit(1)));
-          existingLogsEmpty = existingLogs.empty;
-        } catch (err) {
-          console.warn('Check email_logs skipped:', err);
-        }
-        if (existingLogsEmpty) {
+        if (existingLogs?.empty) {
           for (const log of INITIAL_EMAIL_LOGS) {
             try {
               await setDoc(doc(db, 'email_logs', log.id), {
@@ -1312,23 +1253,11 @@ export function useWaslaFirebase() {
           }
         }
 
-        // Trip Reviews
-        let existingReviewsEmpty = false;
-        try {
-          const existingReviews = await getDocs(query(collection(db, 'trip_reviews'), limit(1)));
-          existingReviewsEmpty = existingReviews.empty;
-        } catch (err) {
-          console.warn('Check trip_reviews skipped:', err);
-        }
-        if (existingReviewsEmpty) {
+        if (existingReviews?.empty) {
           for (const rev of INITIAL_TRIP_REVIEWS) {
             try {
-              const linkedBooking = rev.bookingId
-                ? existingBookingsList.find((b) => b.id === rev.bookingId)
-                : undefined;
-              const syncedVerified = Boolean(linkedBooking && linkedBooking.status === 'Completed');
               await setDoc(doc(db, 'trip_reviews', rev.id), {
-                ...sanitizeTripReviewForFirestore({ ...rev, verifiedBooking: syncedVerified }),
+                ...sanitizeTripReviewForFirestore({ ...rev, verifiedBooking: false }),
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               });
@@ -1346,19 +1275,21 @@ export function useWaslaFirebase() {
     };
 
     if (ownerUid) {
-      void seedIfEmpty();
+      const timer = window.setTimeout(() => {
+        void seedIfEmpty();
+      }, prioritizeStaffListeners ? 0 : 1200);
+      return () => window.clearTimeout(timer);
     }
-  }, [authReady, effectiveRole, user]);
+  }, [authReady, effectiveRole, user, prioritizeStaffListeners]);
 
   // 4. Live Firestore Subscriptions (Public Approved Trips + Role-Scoped Staff Data)
   useEffect(() => {
-    // A new auth scope must not reuse a previous staff/public catalog while loading.
-    setTrips([]);
     setTripsLoading(true);
     if (!authReady) return;
-    if (effectiveRole === 'owner' && !ownerInitComplete) return;
 
     const unsubscribers: Array<() => void> = [];
+    let deferredStaffTimer: number | null = null;
+    let disposed = false;
 
     if (effectiveRole === 'owner' || effectiveRole === 'operations') {
       unsubscribers.push(
@@ -1377,48 +1308,49 @@ export function useWaslaFirebase() {
         )
       );
 
-      unsubscribers.push(
-        onSnapshot(
-          collection(db, 'bookings'),
-          (snap) => {
-            const rawList = snap.docs.map((d) => {
-              const raw = d.data() as PlatformBooking & {
-                createdAt?: { toMillis?: () => number; seconds?: number } | null;
-              };
-              const createdAtMs =
-                typeof raw.createdAt?.toMillis === 'function'
-                  ? raw.createdAt.toMillis()
-                  : typeof raw.createdAt?.seconds === 'number'
-                  ? raw.createdAt.seconds * 1000
-                  : typeof raw.createdAtMs === 'number' && raw.createdAtMs > 0
-                  ? raw.createdAtMs
-                  : d.metadata.hasPendingWrites
-                  ? Date.now()
-                  : 0;
-              return { ...raw, createdAtMs };
-            });
-            const list = sortBookingsNewestFirst(rawList);
-            if (!bookingsLoadedRef.current) {
-              knownBookingIdsRef.current = new Set(list.map((b) => b.id));
-              bookingsLoadedRef.current = true;
-            } else {
-              const incomingNew = list.filter((b) => !knownBookingIdsRef.current.has(b.id));
-              if (incomingNew.length > 0) {
-                incomingNew.forEach((b) => knownBookingIdsRef.current.add(b.id));
-                const newest = incomingNew[0];
-                setLatestNewBooking(newest);
-                playNewBookingChime();
-                showDesktopBookingNotification(newest);
+      const attachStaffListeners = () => {
+        if (disposed) return;
+        unsubscribers.push(
+          onSnapshot(
+            collection(db, 'bookings'),
+            (snap) => {
+              const rawList = snap.docs.map((d) => {
+                const raw = d.data() as PlatformBooking & {
+                  createdAt?: { toMillis?: () => number; seconds?: number } | null;
+                };
+                const createdAtMs =
+                  typeof raw.createdAt?.toMillis === 'function'
+                    ? raw.createdAt.toMillis()
+                    : typeof raw.createdAt?.seconds === 'number'
+                    ? raw.createdAt.seconds * 1000
+                    : typeof raw.createdAtMs === 'number' && raw.createdAtMs > 0
+                    ? raw.createdAtMs
+                    : d.metadata.hasPendingWrites
+                    ? Date.now()
+                    : 0;
+                return { ...raw, createdAtMs };
+              });
+              const list = sortBookingsNewestFirst(rawList);
+              if (!bookingsLoadedRef.current) {
+                knownBookingIdsRef.current = new Set(list.map((b) => b.id));
+                bookingsLoadedRef.current = true;
+              } else {
+                const incomingNew = list.filter((b) => !knownBookingIdsRef.current.has(b.id));
+                if (incomingNew.length > 0) {
+                  incomingNew.forEach((b) => knownBookingIdsRef.current.add(b.id));
+                  const newest = incomingNew[0];
+                  setLatestNewBooking(newest);
+                  playNewBookingChime();
+                  showDesktopBookingNotification(newest);
+                }
               }
-            }
-            if (list.length > 0) {
-              setBookings(list);
-
-            }
-          },
-          (err) => console.warn('Bookings listener warning:', err)
-        )
-      );
+              if (list.length > 0) {
+                setBookings(list);
+              }
+            },
+            (err) => console.warn('Bookings listener warning:', err)
+          )
+        );
 
       unsubscribers.push(
         onSnapshot(
@@ -1574,6 +1506,26 @@ export function useWaslaFirebase() {
             (err) => console.warn('Admins listener warning:', err)
           )
         );
+      }
+      };
+
+      let staffListenersAttached = false;
+      const runStaffListenersOnce = () => {
+        if (disposed || staffListenersAttached) return;
+        staffListenersAttached = true;
+        flushDeferredStaffRef.current = null;
+        if (deferredStaffTimer !== null) {
+          window.clearTimeout(deferredStaffTimer);
+          deferredStaffTimer = null;
+        }
+        attachStaffListeners();
+      };
+
+      if (prioritizeStaffListenersRef.current) {
+        runStaffListenersOnce();
+      } else {
+        flushDeferredStaffRef.current = runStaffListenersOnce;
+        deferredStaffTimer = window.setTimeout(runStaffListenersOnce, 1800);
       }
     } else if (effectiveRole === 'supplier' && user) {
       let approvedTrips: Trip[] = [];
@@ -1753,9 +1705,20 @@ export function useWaslaFirebase() {
     }
 
     return () => {
+      disposed = true;
+      flushDeferredStaffRef.current = null;
+      if (deferredStaffTimer !== null) {
+        window.clearTimeout(deferredStaffTimer);
+      }
       unsubscribers.forEach((u) => u());
     };
-  }, [authReady, effectiveRole, user, ownerInitComplete]);
+  }, [authReady, effectiveRole, user]);
+
+  useEffect(() => {
+    if (prioritizeStaffListeners) {
+      flushDeferredStaffRef.current?.();
+    }
+  }, [prioritizeStaffListeners]);
 
   // 4B. Live Zero-PII Receipt Sync for Public/Supplier Viewers + Auto-Reconcile for Owner/Operations
   useEffect(() => {

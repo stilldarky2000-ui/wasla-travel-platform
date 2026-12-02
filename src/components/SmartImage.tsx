@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
-import fallbackCoastImg from '../assets/images/hero_red_sea_coast_1794609167890.jpg';
 import { resolveBundledMediaUrl } from '../data/marketplaceData';
+
+const fallbackCoastImg = '/assets/aistudio/wasla_fallback_coast.webp';
 
 const preloadedImageUrls = new Set<string>();
 

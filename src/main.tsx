@@ -13,7 +13,7 @@ const GuestConversationPage = lazy(() =>
 import {BrandThemeProvider} from './context/BrandThemeContext';
 import './index.css';
 
-// Clean up any stale dev-sw.js workers and register standalone /sw.js
+// Clean up any stale dev-sw.js workers without conflicting with VitePWA in production
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
@@ -21,13 +21,12 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       .then((registrations) => {
         for (const reg of registrations) {
           const scriptUrl = reg.active?.scriptURL || reg.installing?.scriptURL || '';
-          if (scriptUrl.includes('dev-sw.js') || scriptUrl.includes('workbox')) {
+          if (scriptUrl.includes('dev-sw.js')) {
             void reg.unregister();
           }
         }
       })
       .catch(() => {});
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
 

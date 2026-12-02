@@ -69,6 +69,7 @@ import { shareTripItem } from '../lib/shareTrip';
 import { SmartImage, preloadImageUrl } from './SmartImage';
 import { TripReview } from './TripReview';
 import { WaslaBrandMark } from './WaslaBrandMark';
+import { WaslaMapsProvider } from './WaslaMapsProvider';
 // The hotel map picker (and with it @vis.gl/react-google-maps) is code-split:
 // it loads on demand when the booking form renders it.
 const WaslaHotelMapPicker = React.lazy(() =>
@@ -2686,20 +2687,22 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                 ) : (
                   <>
                     <div className="space-y-1.5">
-                      <React.Suspense fallback={<div aria-busy="true" className="min-h-[68px]" />}>
-                        <WaslaHotelMapPicker
-                        value={hotel}
-                        onChange={setHotel}
-                        destination={trip.destination}
-                        hasOuterZoneTransfer={hasOuterZoneTransfer}
-                        freeTransferZones={trip.freeTransferZones}
-                        transferZoneId={transferZoneId}
-                        onAutoDetectTransferZone={setTransferZoneId}
-                        lang={lang}
-                        label={t.modalHotelLabel}
-                        placeholder={t.modalHotelPlaceholder}
-                        />
-                      </React.Suspense>
+                      <WaslaMapsProvider lang={lang}>
+                        <React.Suspense fallback={<div aria-busy="true" className="min-h-[68px]" />}>
+                          <WaslaHotelMapPicker
+                            value={hotel}
+                            onChange={setHotel}
+                            destination={trip.destination}
+                            hasOuterZoneTransfer={hasOuterZoneTransfer}
+                            freeTransferZones={trip.freeTransferZones}
+                            transferZoneId={transferZoneId}
+                            onAutoDetectTransferZone={setTransferZoneId}
+                            lang={lang}
+                            label={t.modalHotelLabel}
+                            placeholder={t.modalHotelPlaceholder}
+                          />
+                        </React.Suspense>
+                      </WaslaMapsProvider>
                       <div className="space-y-1 pt-0.5">
                         <p className="text-xs font-medium text-[#475569] leading-snug">
                           {tText(trip.pickup, lang)}

@@ -4,6 +4,7 @@ import { voucherToken, validVoucherToken } from './server/utils/voucherAccess';
 import crypto from 'crypto';
 import fs from 'fs';
 import { readBooking, guestVoucher } from './server/utils/bookingStore';
+import compression from 'compression';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -430,6 +431,7 @@ function parseModelJson<T>(rawText: string | undefined, contextLabel: string): T
 async function startServer() {
   const app = express();
   app.set('trust proxy', TRUST_PROXY_ENABLED ? 1 : false);
+  app.use(compression());
   app.use(express.json({ limit: '12mb' }));
 
   app.get('/api/maps-config', (_req, res) => {
@@ -1602,8 +1604,23 @@ self.addEventListener('activate', (e) => {
 
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {

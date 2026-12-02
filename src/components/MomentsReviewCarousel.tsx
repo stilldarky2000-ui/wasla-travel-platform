@@ -328,7 +328,7 @@ export const MomentsReviewCarousel: React.FC<MomentsReviewCarouselProps> = ({
                         CATEGORY_FALLBACK_IMAGE[trip.category]
                       }
                       alt={`${moment.guestName}, ${tripLabel}`}
-                      loading="eager"
+                      loading="lazy"
                       className="h-full w-full group-hover:scale-[1.06] transition-transform duration-500 ease-out"
                     />
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0F2233]/88 via-[#0F2233]/40 to-transparent" />
@@ -356,7 +356,7 @@ export const MomentsReviewCarousel: React.FC<MomentsReviewCarouselProps> = ({
                           src={moment.fallbackTripImage || trip.images?.[0]}
                           fallbackSrc={CATEGORY_FALLBACK_IMAGE[trip.category]}
                           alt={tripLabel}
-                          loading="eager"
+                          loading="lazy"
                           className="h-full w-full"
                         />
                       </div>

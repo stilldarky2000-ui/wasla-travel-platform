@@ -87,21 +87,22 @@ async function testConnection() {
   );
   if (!hasValidConfig) {
     console.error('Please check your Firebase configuration.');
-    return;
+    return null;
   }
 
   try {
-    await getDocFromServer(doc(db, 'public_settings', 'storefront'));
+    return await getDocFromServer(doc(db, 'public_settings', 'storefront'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       try {
-        await getDoc(doc(db, 'public_settings', 'storefront'));
+        return await getDoc(doc(db, 'public_settings', 'storefront'));
       } catch {
         // Ignore transient offline startup state; Firestore SDK reconnects automatically
       }
     }
+    return null;
   }
 }
 
-void testConnection();
+export const initialPublicSettingsSnapPromise = testConnection();
 

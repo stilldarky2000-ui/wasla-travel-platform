@@ -1,9 +1,35 @@
-import { Lang } from './i18n';
+import { Lang, hasUiTranslation, registerUiTranslations } from './i18n';
 
 export type ExtraLang = Exclude<Lang, 'en' | 'ar' | 'de'>;
 
+const EU_UI_LANGS = new Set<ExtraLang>(['fr', 'es', 'it', 'nl', 'pl', 'pt', 'cs', 'sv', 'ro']);
 const PACK_CACHE: Partial<Record<ExtraLang, Record<string, string>>> = {};
-const INFLIGHT: Partial<Record<ExtraLang, Promise<Record<string, string>>>> = {};
+const INFLIGHT: Partial<Record<ExtraLang, Promise<boolean>>> = {};
+
+let euUiPromise: Promise<void> | null = null;
+let globalUiPromise: Promise<void> | null = null;
+
+function ensureUiLocaleGroup(lang: ExtraLang): Promise<void> {
+  if (hasUiTranslation(lang)) return Promise.resolve();
+  if (EU_UI_LANGS.has(lang)) {
+    if (!euUiPromise) {
+      euUiPromise = import('./euLocales')
+        .then((mod) => {
+          registerUiTranslations(mod.EU_TRANSLATIONS);
+        })
+        .catch(() => {});
+    }
+    return euUiPromise;
+  }
+  if (!globalUiPromise) {
+    globalUiPromise = import('./globalLocales')
+      .then((mod) => {
+        registerUiTranslations(mod.GLOBAL_TRANSLATIONS);
+      })
+      .catch(() => {});
+  }
+  return globalUiPromise;
+}
 
 function loadPackModule(lang: ExtraLang): Promise<{ default: Record<string, string> }> {
   switch (lang) {
@@ -58,25 +84,30 @@ export function isExtraLang(lang: Lang): lang is ExtraLang {
 
 export async function ensureLocalePack(lang: Lang): Promise<boolean> {
   if (!isExtraLang(lang)) return false;
-  if (PACK_CACHE[lang]) return false;
+  if (PACK_CACHE[lang] && hasUiTranslation(lang)) return false;
 
   if (!INFLIGHT[lang]) {
-    INFLIGHT[lang] = loadPackModule(lang)
-      .then((mod) => {
-        PACK_CACHE[lang] = mod.default;
-        return mod.default;
-      })
-      .catch(() => {
-        PACK_CACHE[lang] = {};
-        return {};
-      })
+    INFLIGHT[lang] = Promise.all([
+      ensureUiLocaleGroup(lang),
+      PACK_CACHE[lang]
+        ? Promise.resolve(PACK_CACHE[lang]!)
+        : loadPackModule(lang)
+            .then((mod) => {
+              PACK_CACHE[lang] = mod.default;
+              return mod.default;
+            })
+            .catch(() => {
+              PACK_CACHE[lang] = {};
+              return {};
+            }),
+    ])
+      .then(() => true)
       .finally(() => {
         delete INFLIGHT[lang];
       });
   }
 
-  await INFLIGHT[lang];
-  return true;
+  return INFLIGHT[lang]!;
 }
 
 export function getPackPhrase(enText: string | undefined, lang: Lang): string | undefined {
