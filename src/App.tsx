@@ -1,4 +1,4 @@
-import { createBookingReference } from './lib/bookingReference';
+import { submitBooking } from './lib/bookingApi';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -32,7 +32,6 @@ import {
 } from 'lucide-react';
 import { Carousel } from './components/Carousel';
 import { ContactSupportSection } from './components/ContactSupportSection';
-import type { CustomTripSubmission } from './components/CustomTripModal';
 import { HowItWorksSection } from './components/HowItWorksSection';
 import { LanguageSelector } from './components/LanguageSelector';
 import type { LegalPolicyTab } from './components/LegalPoliciesModal';
@@ -49,9 +48,6 @@ import { WaslaLogo } from './components/brand/WaslaLogo';
 
 // Modals and secondary surfaces are code-split so the initial storefront load
 // only downloads above-the-fold UI and defers heavy detail/booking/review bundles.
-const CustomTripModal = React.lazy(() =>
-  import('./components/CustomTripModal').then((m) => ({ default: m.CustomTripModal }))
-);
 const FavoritesModal = React.lazy(() =>
   import('./components/FavoritesModal').then((m) => ({ default: m.FavoritesModal }))
 );
@@ -371,28 +367,16 @@ export default function App() {
   const [customInitialServices, setCustomInitialServices] = useState<string[] | undefined>(undefined);
   const [activeMomentIndex, setActiveMomentIndex] = useState<number | null>(null);
   const [whatsappOpen, setWhatsappOpen] = useState(false);
-  const [customerRequests, setCustomerRequests] = useState<BookingRequest[]>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const raw = window.localStorage.getItem('wasla_customer_bookings_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed as BookingRequest[];
-        }
-      }
-    } catch {
-      // Ignore storage read errors
-    }
-    return [];
-  });
+  const [customerRequests, setCustomerRequests] = useState<BookingRequest[]>([]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem('wasla_customer_bookings_v1', JSON.stringify(customerRequests));
+      // Older builds saved full guest PII here. Remove it and keep booking details in memory only.
+      window.localStorage.removeItem('wasla_customer_bookings_v1');
     } catch {
-      // Ignore storage write errors
+      // Ignore unavailable storage.
     }
-  }, [customerRequests]);
+  }, []);
 
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterConfirmed, setNewsletterConfirmed] = useState(false);
@@ -969,133 +953,64 @@ export default function App() {
     smoothScrollTo('all-trips');
   };
 
-  const handleCustomerBooking = async (req: BookingRequest) => {
-    const tripObj = liveTripsById.get(req.tripId);
-    if (!tripObj) {
-      throw new Error(tText({
-        en: 'This trip is no longer available for booking. Please choose another trip.',
-        ar: 'هذه الرحلة لم تعد متاحة للحجز. يُرجى اختيار رحلة أخرى.',
-        de: 'Diese Tour ist nicht mehr buchbar. Bitte wählen Sie eine andere Tour.',
-      }, lang));
-    }
-
-    const newBooking: PlatformBooking = {
-      id: req.id,
+  const handleCustomerBooking = async (req: BookingRequest): Promise<BookingRequest> => {
+    const result = await submitBooking({
+      requestId: req.requestId || '',
       tripId: req.tripId,
-      tripTitle: req.tripTitle,
-      category: tripObj.category,
-      destination: tripObj.destination,
       date: req.date,
-      tripStartTime: req.tripStartTime,
-      pickupTime: 'TBD',
-      pickupSpot: 'Inside Reception',
-      guestName: req.guestName,
-      guestCountry: req.guestCountry?.trim() || 'Guest',
-      guestWhatsapp: req.whatsapp,
-      guestEmail: req.email,
-      guestContact: req.contact,
-      guestLang: req.guestLang || lang,
-      hotel: req.hotel,
-      roomNumber: req.roomNumber,
+      optionId: req.optionId,
+      transferZoneId: req.transferZoneId || 'hurghada',
+      departureTime: req.departureTime,
       adults: req.adults,
       children: req.children,
       infants: req.infants ?? 0,
-      grossEur: req.totalEur,
-      supplierName: req.supplierName,
-      assignedDriverOrGuide: '',
-      paymentStatus: 'Awaiting link',
-      status: 'Pending',
+      guestName: req.guestName,
+      guestEmail: req.email,
+      guestWhatsapp: req.whatsapp,
+      guestCountry: req.guestCountry,
+      guestLang: req.guestLang || lang,
+      guideLanguage: req.guideLanguage,
+      hotel: req.hotel,
+      roomNumber: req.roomNumber,
       notes: req.notes,
-      locationImageUrl: req.locationImageUrl,
-    };
-
-    await createBookingInDb(newBooking);
-    setCustomerRequests((prev) => [req, ...prev]);
-    persistStorefrontBookingHandoff({
-      bookingId: req.id,
-      tripId: req.tripId,
-      tripDate: req.date,
+      expectedTotalEur: req.totalEur,
+      turnstileToken: req.turnstileToken || '',
     });
-
-  };
-
-  const handleCustomTripSubmit = async (sub: CustomTripSubmission): Promise<string> => {
-    const newId = createBookingReference();
-    const customTitle = `Custom (${sub.destination}): ${sub.services.join(', ')} [${sub.guideLanguage} Guide]`;
-    const mappedCustomLang: Lang =
-      sub.guideLanguage === 'German' ? 'de' : sub.guideLanguage === 'Arabic' ? 'ar' : 'en';
-    const newBooking: PlatformBooking = {
-      id: newId,
-      tripId: 'custom-itinerary',
-      tripTitle: customTitle,
-      category: 'custom',
-      destination: sub.destination,
-      date: sub.date,
-      tripStartTime: 'Custom schedule',
-      pickupTime: 'TBD',
-      pickupSpot: 'Inside Reception',
-      guestName: sub.guestName,
-      guestCountry: sub.guestCountry?.trim() || 'Custom Inquiry',
-      guestWhatsapp: sub.guestWhatsapp,
-      guestEmail: sub.guestEmail,
-      guestContact: sub.guestContact,
-      guestLang: mappedCustomLang,
-      hotel: `${sub.destination} Custom Pickup`,
-      adults: sub.adults,
-      children: sub.children,
-      infants: sub.infants ?? 0,
-      grossEur: 0,
-      supplierName: 'Wasla Custom Desk',
-      assignedDriverOrGuide: '',
-      paymentStatus: 'Awaiting link',
-      status: 'Pending',
-      notes: `Guide & Email Language: ${sub.guideLanguage} · ${sub.notes}`.trim(),
+    const booking = result.booking;
+    const saved: BookingRequest = {
+      id: booking.id,
+      tripId: booking.tripId,
+      tripTitle: booking.tripTitle,
+      supplierName: booking.supplierName,
+      destination: booking.destination,
+      date: booking.date,
+      tripStartTime: booking.tripStartTime,
+      adults: booking.adults,
+      children: booking.children,
+      infants: booking.infants ?? 0,
+      totalEur: booking.grossEur,
+      guestName: booking.guestName,
+      guestCountry: booking.guestCountry || '',
+      guestLang: booking.guestLang,
+      guideLanguage: booking.guideLanguage,
+      whatsapp: booking.guestWhatsapp || '',
+      email: booking.guestEmail || '',
+      contact: booking.guestContact || [booking.guestWhatsapp, booking.guestEmail].filter(Boolean).join(' · '),
+      hotel: booking.hotel,
+      roomNumber: booking.roomNumber,
+      notes: booking.notes || '',
+      createdAt: new Date().toISOString(),
     };
-    await createBookingInDb(newBooking);
-    setCustomerRequests((prev) => [
-      {
-        id: newId,
-        tripId: 'custom-itinerary',
-        tripTitle: customTitle,
-        supplierName: 'Wasla Custom Desk',
-        destination: sub.destination,
-        date: sub.date,
-        tripStartTime: 'Custom schedule',
-        adults: sub.adults,
-        children: sub.children,
-        infants: sub.infants ?? 0,
-        totalEur: 0,
-        hotel: `${sub.destination} Custom Pickup`,
-        guestName: sub.guestName,
-        guestCountry: sub.guestCountry?.trim() || 'Custom Inquiry',
-        whatsapp: sub.guestWhatsapp,
-        email: sub.guestEmail,
-        contact: sub.guestContact,
-        notes: newBooking.notes || '',
-        createdAt: 'Just now',
-      },
-      ...prev,
-    ]);
-    void createChatInDb({
-      id: `chat-${Date.now()}`,
-      bookingRef: newId,
-      customerName: sub.guestName,
-      customerLang: lang,
-      tripTitle: newBooking.tripTitle,
-      pickupInfo: `${sub.destination} · ${sub.date} · ${sub.guideLanguage} guide`,
-      unread: true,
-      messages: [
-        {
-          id: `msg-${Date.now()}`,
-          sender: 'customer',
-          text: `Custom trip request (${sub.services.join(', ')}) for ${sub.adults} adults${
-            sub.children ? `, ${sub.children} children` : ''
-          }${sub.infants ? `, ${sub.infants} infants (INF)` : ''}. ${sub.notes}`,
-          timestamp: 'Just now',
-        },
-      ],
-    });
-    return newId;
+    // Private capability stays in this URL fragment, never in persisted booking data.
+    const url = new URL(window.location.href);
+    url.searchParams.set('track', saved.id);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    fragment.set('voucherToken', result.voucherToken);
+    url.hash = fragment.toString();
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    setCustomerRequests(previous => [saved, ...previous.filter(item => item.id !== saved.id)]);
+    persistStorefrontBookingHandoff({ bookingId: saved.id, tripId: saved.tripId, tripDate: saved.date });
+    return saved;
   };
 
   const handleNewsletterSubmit = (e: React.FormEvent) => {
@@ -3017,16 +2932,14 @@ export default function App() {
           )}
 
           {customTripOpen && (
-            <React.Suspense fallback={null}>
-              <CustomTripModal
-                open={customTripOpen}
-                lang={lang}
-                whatsappNumber={publicSettings.whatsappNumber}
-                initialServices={customInitialServices}
-                onClose={() => setCustomTripOpen(false)}
-                onSubmit={handleCustomTripSubmit}
-              />
-            </React.Suspense>
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2233]/70 p-4" role="dialog" aria-modal="true" aria-labelledby="custom-request-title">
+              <section className="w-full max-w-lg rounded-2xl bg-white p-6 space-y-4 text-[#0F2233]" dir={isRtl ? 'rtl' : 'ltr'}>
+                <h2 id="custom-request-title" className="text-lg font-bold">{tText({ en: 'Arrange a custom trip with our team', ar: 'رتّب رحلتك الخاصة مع فريقنا', de: 'Planen Sie eine individuelle Tour mit unserem Team' }, lang)}</h2>
+                <p className="text-sm">{tText({ en: 'Custom itineraries are arranged manually on WhatsApp. No booking is created or confirmed from this window.', ar: 'الرحلات المخصصة بنرتبها يدويًا على واتساب. النافذة دي مش بتنشيء حجز أو تأكيد تلقائي.', de: 'Individuelle Touren werden manuell über WhatsApp vereinbart. Dieses Fenster erstellt oder bestätigt keine Buchung.' }, lang)}</p>
+                <a className="btn-wasla-primary inline-flex rounded-full px-5 py-3" href={`https://wa.me/${publicSettings.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(tText({ en: 'Hello Wasla, I would like to arrange a custom trip.', ar: 'مرحبًا وصلة، حابب أرتب رحلة خاصة.', de: 'Hallo Wasla, ich möchte eine individuelle Tour planen.' }, lang) + (customInitialServices?.length ? ` (${customInitialServices.join(', ')})` : ''))}`} target="_blank" rel="noopener noreferrer">{tText({ en: 'Contact us on WhatsApp', ar: 'تواصل معانا على واتساب', de: 'Über WhatsApp anfragen' }, lang)}</a>
+                <button type="button" className="block underline" onClick={() => setCustomTripOpen(false)}>{tText({ en: 'Close', ar: 'إغلاق', de: 'Schließen' }, lang)}</button>
+              </section>
+            </div>
           )}
 
           {activeMomentIndex !== null && (

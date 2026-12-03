@@ -3,15 +3,14 @@ import {
   CANCELLATION_POLICY_LINK_COPY,
   MARSA_PERMIT_BOX_COPY,
 } from '../data/bookingPolicyCopy';
-import { createBookingReference } from '../lib/bookingReference';
-import { optimizeImageToWebP } from '../lib/imageOptimization';
+import { BookingApiError, bookingErrorMessage, newBookingRequestId } from '../lib/bookingApi';
+import { TurnstileChallenge } from './TurnstileChallenge';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   Ban,
   BookOpen,
-  Camera,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -78,6 +77,11 @@ const WaslaHotelMapPicker = React.lazy(() =>
 
 export interface BookingRequest {
   id: string;
+  requestId?: string;
+  optionId?: string;
+  transferZoneId?: string;
+  departureTime?: string;
+  turnstileToken?: string;
   tripId: string;
   tripTitle: string;
   supplierName: string;
@@ -122,7 +126,7 @@ export interface TripDetailTemplateProps {
   onOpenPostTripReview?: (trip: Trip, bookingId?: string) => void;
   onOpenPolicies?: () => void;
   onClose: () => void;
-  onSubmitBooking: (request: BookingRequest) => Promise<void> | void;
+  onSubmitBooking: (request: BookingRequest) => Promise<BookingRequest | void> | BookingRequest | void;
 }
 
 interface TicketReceiptSnapshot {
@@ -164,10 +168,6 @@ function computeChildUnitPrice(adultUnitPrice: number, trip: Trip): number {
   return Math.round(adultUnitPrice * 0.5);
 }
 
-async function compressPassportImageFile(file: File): Promise<string> {
-  return optimizeImageToWebP(file, 'passport');
-}
-
 export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
   trip,
   initialDate,
@@ -204,9 +204,6 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
   const [infants, setInfants] = useState(0);
   const [hotel, setHotel] = useState('');
   const [roomNumber, setRoomNumber] = useState('');
-  const [passportPhotoDataUrl, setPassportPhotoDataUrl] = useState<string>('');
-  const [passportPhotoName, setPassportPhotoName] = useState<string>('');
-  const [passportUploading, setPassportUploading] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [guestName, setGuestName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -228,6 +225,9 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [bookingSaving, setBookingSaving] = useState(false);
+  const bookingSavingRef = useRef(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [pendingTicketRequest, setPendingTicketRequest] = useState<BookingRequest | null>(null);
   const [pendingReceipt, setPendingReceipt] = useState<TicketReceiptSnapshot | null>(null);
   const [confirmedRequest, setConfirmedRequest] = useState<BookingRequest | null>(null);
@@ -261,9 +261,9 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
     setChildren(0);
     setInfants(0);
     setRoomNumber('');
-    setPassportPhotoDataUrl('');
-    setPassportPhotoName('');
     setPromoCode('');
+    setTurnstileToken('');
+    setTurnstileResetKey(value => value + 1);
     setPendingTicketRequest(null);
     setPendingReceipt(null);
     setConfirmedRequest(null);
@@ -468,32 +468,7 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
     ? getNextOperatingDate(trip, date)
     : null;
   const isMarsaAlamTrip = trip.destination === 'Marsa Alam';
-  const requiresPassportNotice = isMarsaAlamTrip;
-
-  const handlePassportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setPassportUploading(true);
-    setError('');
-    try {
-      const compressed = await compressPassportImageFile(file);
-      setPassportPhotoDataUrl(compressed);
-      setPassportPhotoName(file.name);
-    } catch {
-      setError(
-        tText(
-          {
-            en: 'Could not process passport image. Please select a valid JPG or PNG photo.',
-            ar: 'تعذر معالجة صورة جواز السفر. يرجى اختيار صورة واضحة بصيغة JPG أو PNG.',
-            de: 'Passfoto konnte nicht verarbeitet werden. Bitte wählen Sie ein gültiges JPG/PNG.',
-          },
-          lang
-        )
-      );
-    } finally {
-      setPassportUploading(false);
-    }
-  };
+  const requiresPermitFollowup = isMarsaAlamTrip;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -529,13 +504,13 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
       return;
     }
 
-    if (isMarsaAlamTrip && (!cleanRoom || !passportPhotoDataUrl)) {
+    if (isMarsaAlamTrip && !cleanRoom) {
       setError(
         tText(
           {
-            en: 'For Marsa Alam trips, both your Hotel Room Number and Passport Photo upload are required for coast guard & permit clearance.',
-            ar: 'في رحلات مرسى علم، يُشترط إدخال رقم الغرفة ورفع صورة جواز السفر لإصدار تصاريح حرس الحدود والمارينا.',
-            de: 'Für Ausflüge in Marsa Alam sind Zimmernummer und das Hochladen eines Passfotos für die Genehmigung zwingend erforderlich.',
+            en: 'Please enter your hotel room number for Marsa Alam permit arrangements.',
+            ar: 'من فضلك اكتب رقم غرفتك لإجراءات تصاريح رحلات مرسى علم.',
+            de: 'Bitte geben Sie für Genehmigungen in Marsa Alam Ihre Zimmernummer an.',
           },
           lang
         )
@@ -554,14 +529,12 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
         : hasOuterZoneTransfer
         ? `Transfer Zone: ${activeZone.id.toUpperCase()} (Included €0)`
         : '';
-    const passportTag =
-      isMarsaAlamTrip && passportPhotoDataUrl ? 'Passport Photo Uploaded ✓' : '';
     const promoTag = cleanPromo ? `Promo/Partner Code: ${cleanPromo}` : '';
     const langTag = `Guide & Email Language: ${guideLanguage}`;
     const whatsappConsentTag = whatsappOptIn
       ? 'WhatsApp Opt-in: Yes ✓'
       : 'WhatsApp Opt-in: Email only';
-    const mergedNotes = [zoneTag, passportTag, promoTag, langTag, whatsappConsentTag, notes.trim()]
+    const mergedNotes = [zoneTag, promoTag, langTag, whatsappConsentTag, notes.trim()]
       .filter(Boolean)
       .join(' · ');
 
@@ -569,9 +542,11 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
       guideLanguage === 'German' ? 'de' : guideLanguage === 'Arabic' ? 'ar' : 'en';
 
     const req: BookingRequest = {
-      id:
-        pendingTicketRequest?.id ||
-        createBookingReference(),
+      id: '', // The server assigns the booking reference only after a successful save.
+      requestId: pendingTicketRequest?.requestId || newBookingRequestId(),
+      optionId: selectedOption?.id || undefined,
+      transferZoneId,
+      departureTime: isTransferTrip ? flightTimeInput.trim() || undefined : selectedDepartureTime || startTimeOptions[0] || undefined,
       tripId: trip.id,
       tripTitle: bookedTitleWithOption,
       supplierName: trip.supplierName,
@@ -594,7 +569,6 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
       email: cleanEmail,
       contact: `${cleanWhatsapp} · ${cleanEmail}`,
       notes: mergedNotes,
-      locationImageUrl: passportPhotoDataUrl || undefined,
       createdAt: 'Just now',
     };
     setPendingTicketRequest(req);
@@ -606,19 +580,30 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
   };
 
   const handleConfirmTicket = async () => {
-    if (!pendingTicketRequest || bookingSaving) return;
+    if (!pendingTicketRequest || bookingSavingRef.current) return;
+    if (!previewMode && !turnstileToken) {
+      setError(tText({ en: 'Complete the security check before sending your request.', ar: 'أكمل التحقق الأمني قبل إرسال طلبك.', de: 'Bitte schließen Sie vor dem Senden die Sicherheitsprüfung ab.' }, lang));
+      return;
+    }
+    bookingSavingRef.current = true;
     setBookingSaving(true);
     setError('');
     try {
-      if (!previewMode) await onSubmitBooking(pendingTicketRequest);
-      setConfirmedRequest(pendingTicketRequest);
-      setConfirmedReceipt(pendingReceipt || currentReceipt);
+      const saved = previewMode ? pendingTicketRequest : await onSubmitBooking({ ...pendingTicketRequest, turnstileToken });
+      if (!saved || (!previewMode && !saved.id)) throw new BookingApiError('INVALID_RESPONSE', 502);
+      setConfirmedRequest(saved);
+      setConfirmedReceipt({ ...(pendingReceipt || currentReceipt), totalEur: saved.totalEur });
       setPendingTicketRequest(null);
-      window.setTimeout(() => confirmedCardRef.current?.scrollIntoView({behavior:'smooth',block:'center'}),50);
-    } catch {
-      setError(tText({en:'Could not save your booking. Please try again.',ar:'تعذر حفظ الحجز. حاول مرة أخرى.',de:'Buchung konnte nicht gespeichert werden. Bitte erneut versuchen.'},lang));
-    } finally { setBookingSaving(false); }
-
+      setTurnstileToken('');
+      window.setTimeout(() => confirmedCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+    } catch (error) {
+      setError(bookingErrorMessage(error, lang));
+      setTurnstileToken('');
+      setTurnstileResetKey(value => value + 1);
+    } finally {
+      bookingSavingRef.current = false;
+      setBookingSaving(false);
+    }
   };
 
   const handleAdvanceToDetails = () => {
@@ -1465,7 +1450,7 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                       </div>
                     </div>
                     <span className="rounded-lg bg-[#EE5426] px-2.5 py-1 font-mono text-xs font-bold text-white tabular-nums">
-                      {pendingTicketRequest.id}
+                      {tText({ en: 'Reference assigned after saving', ar: 'رقم الحجز بعد الحفظ', de: 'Referenz nach dem Speichern' }, lang)}
                     </span>
                   </div>
                 </div>
@@ -1701,10 +1686,11 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
 
                   <div className="space-y-2.5 pt-1">
                     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                    {!previewMode && <TurnstileChallenge language={lang} resetKey={turnstileResetKey} onTokenChange={setTurnstileToken} />}
                     <button
                       type="button"
                       onClick={handleConfirmTicket}
-                      disabled={bookingSaving}
+                      disabled={bookingSaving || (!previewMode && !turnstileToken)}
                       aria-busy={bookingSaving}
                       className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-6 py-3 text-sm font-bold text-white shadow-md active:scale-[0.99] transition-all cursor-pointer"
                     >
@@ -1723,7 +1709,8 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => setPendingTicketRequest(null)}
+                      onClick={() => { setPendingTicketRequest(null); setTurnstileToken(''); }}
+                      disabled={bookingSaving}
                       className="min-h-[42px] w-full rounded-full border-[1.5px] border-[#94A3B8] bg-white px-4 py-2 text-xs font-semibold text-[#0F2233] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
                     >
                       {tText(
@@ -2880,71 +2867,28 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                           </label>
                         </div>
 
-                        {requiresPassportNotice && (
+                        {requiresPermitFollowup && (
                           <div className="rounded-xl border-[1.5px] border-[#EE5426] bg-[#FFF7ED] p-3.5 space-y-2.5 text-xs text-[#0F2233]">
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <strong className="font-bold text-[#9A3412] block">
-                                  {tText(
-                                    {
-                                      en: 'Passport Photo Upload * (Required for Marsa Alam Permits)',
-                                      ar: 'رفع صورة جواز السفر * (أساسي لتصاريح رحلات مرسى علم)',
-                                      de: 'Passfoto hochladen * (Pflicht für Marsa Alam Genehmigung)',
-                                    },
-                                    lang
-                                  )}
-                                </strong>
-                                <p className="text-[11px] text-[#475569] mt-0.5">
-                                  {tText(
-                                    {
-                                      en: 'Coast Guard & Marina permits in Marsa Alam require a clear photo of your passport data page along with your room number.',
-                                      ar: 'تتطلب تصاريح حرس الحدود والمارينا في مرسى علم رفع صورة واضحة لصفحة جواز السفر مع رقم الغرفة على التطبيق.',
-                                      de: 'Für die Küstenwache in Marsa Alam ist ein Foto der Passdatenseite sowie Ihre Zimmernummer erforderlich.',
-                                    },
-                                    lang
-                                  )}
-                                </p>
-                              </div>
-                              <Camera className="h-4 w-4 text-[#EE5426] shrink-0 mt-0.5" aria-hidden="true" />
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              <label className="btn-wasla-primary inline-flex min-h-[38px] items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold cursor-pointer">
-                                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>
-                                  {passportUploading
-                                    ? tText({ en: 'Processing...', ar: 'جاري المعالجة...', de: 'Lädt...' }, lang)
-                                    : passportPhotoDataUrl
-                                    ? tText({ en: 'Change Passport Photo', ar: 'تغيير صورة جواز السفر', de: 'Passfoto ändern' }, lang)
-                                    : tText({ en: 'Upload Passport Photo', ar: 'ارفع صورة جواز السفر', de: 'Passfoto auswählen' }, lang)}
-                                </span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={(e) => void handlePassportFileChange(e)}
-                                  className="hidden"
-                                />
-                              </label>
-                              {passportPhotoDataUrl && (
-                                <div className="inline-flex items-center gap-2 rounded-lg border border-[#16A34A]/40 bg-[#F0FDF4] px-2.5 py-1 text-[11px] font-semibold text-[#15803D]">
-                                  <Check className="h-3.5 w-3.5 shrink-0" />
-                                  <span className="truncate max-w-[160px]">
-                                    {passportPhotoName ||
-                                      tText({ en: 'Passport attached', ar: 'تم إرفاق الجواز', de: 'Pass beigefügt' }, lang)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setPassportPhotoDataUrl('');
-                                      setPassportPhotoName('');
-                                    }}
-                                    className="text-[#DC2626] hover:underline ms-1 cursor-pointer"
-                                  >
-                                    ×
-                                  </button>
-                                </div>
+                            <strong className="font-bold text-[#9A3412] block">
+                              {tText(
+                                {
+                                  en: 'Marsa Alam permit information',
+                                  ar: 'معلومات تصاريح مرسى علم',
+                                  de: 'Genehmigungen für Marsa Alam',
+                                },
+                                lang
                               )}
-                            </div>
+                            </strong>
+                            <p className="text-[11px] text-[#475569]">
+                              {tText(
+                                {
+                                  en: 'Enter your hotel room number. If travel documents are needed, Operations will contact you separately before confirming the trip. Do not upload passport images here.',
+                                  ar: 'اكتب رقم غرفتك. لو احتاجت التصاريح بيانات سفر إضافية، فريق العمليات هيتواصل معاك بشكل منفصل قبل تأكيد الرحلة. ما ترفعش صور جواز السفر هنا.',
+                                  de: 'Geben Sie Ihre Zimmernummer an. Falls Reisedokumente benötigt werden, kontaktiert Sie Operations vor der Bestätigung separat. Laden Sie hier keine Passbilder hoch.',
+                                },
+                                lang
+                              )}
+                            </p>
                           </div>
                         )}
 

@@ -24,7 +24,7 @@ interface TripDetailModalProps {
   onOpenPostTripReview?: (trip: Trip, bookingId?: string) => void;
   onOpenPolicies?: () => void;
   onClose: () => void;
-  onSubmitBooking: (request: BookingRequest) => Promise<void> | void;
+  onSubmitBooking: (request: BookingRequest) => Promise<BookingRequest | void> | BookingRequest | void;
 }
 
 export const TripDetailModal: React.FC<TripDetailModalProps> = ({

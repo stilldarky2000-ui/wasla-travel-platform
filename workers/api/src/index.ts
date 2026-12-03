@@ -1,5 +1,6 @@
 import { createFirebaseServices } from './firebase';
 import { guestVoucher, privateRateKey, validBookingId, validVoucherToken, voucherToken } from './security';
+import { BookingError, createBookingService } from './bookings';
 
 export interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -15,6 +16,7 @@ export interface Env {
   FIREBASE_PRIVATE_KEY?: string;
   VOUCHER_LINK_SECRET: string;
   TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   OWNER_ALERT_EMAIL?: string;
@@ -102,8 +104,6 @@ export function createApi(dependencies: Dependencies = {}) {
 
         // These features have no release runtime and must never call an AI provider.
         if (/^\/api\/(assistant|translate|ads|owner|trips\/translate|(?:guest|staff)\/conversations)(?:\/|$)/.test(url.pathname)) throw new HttpError(404, 'FEATURE_DISABLED');
-        if (request.method === 'POST' && url.pathname === '/api/bookings') throw new HttpError(503, 'BOOKING_NOT_READY');
-
         let firebase = serviceCache.get(env);
         if (!firebase) {
           firebase = (dependencies.firebase || (value => createFirebaseServices(value, { bootstrapOwnerEmail: value.BOOTSTRAPPED_OWNER_EMAIL || '', fetch: dependencies.fetch })))(env);
@@ -118,6 +118,24 @@ export function createApi(dependencies: Dependencies = {}) {
           if (role !== 'owner' && (ownerOnly || role !== 'operations')) throw new HttpError(403, 'FORBIDDEN');
           return { user, role };
         };
+        if (request.method === 'POST' && url.pathname === '/api/bookings') {
+          requireSameOrigin(request, env, true);
+          const payload = await readJson(request, 8192);
+          const authorization = request.headers.get('Authorization');
+          const isStaff = authorization ? (await staff(), true) : false;
+          const service = createBookingService({
+            APP_URL: env.APP_URL,
+            FIREBASE_PROJECT_ID: env.FIREBASE_PROJECT_ID,
+            FIRESTORE_DATABASE_ID: env.FIRESTORE_DATABASE_ID,
+            VOUCHER_LINK_SECRET: env.VOUCHER_LINK_SECRET,
+            TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY,
+          }, firebase, { fetch: dependencies.fetch });
+          const result = await service.submit(payload, {
+            staff: isStaff,
+            remoteIp: request.headers.get('CF-Connecting-IP') || undefined,
+          });
+          return json(result, result.replayed ? 200 : 201, requestId);
+        }
         if (request.method === 'GET' && url.pathname === '/api/staff/session') {
           const { user, role } = await staff();
           return json({ ok: true, uid: user.uid, role }, 200, requestId);
@@ -147,7 +165,7 @@ export function createApi(dependencies: Dependencies = {}) {
         }
         throw new HttpError(404, 'NOT_FOUND');
       } catch (error) {
-        const known = error instanceof HttpError;
+        const known = error instanceof HttpError || error instanceof BookingError;
         const status = known ? error.status : 503;
         const code = known ? error.code : 'SERVICE_UNAVAILABLE';
         if (status >= 500) console.error(JSON.stringify({ event: 'wasla_api_failure', requestId, code }));

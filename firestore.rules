@@ -621,7 +621,7 @@ service cloud.firestore {
       allow delete: if isValidId(tripId) && isAdmin();
     }
 
-    // 7. Bookings (Strict Owner/Operations PII & Financial Isolation + Atomic Public Intake + Atomic Dispatch Revocation)
+    // 7. Bookings: creation belongs exclusively to the validated Worker API.
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && (
         isBootstrappedOwner()
@@ -629,25 +629,9 @@ service cloud.firestore {
       );
       allow list: if isBootstrappedOwner()
         || isOperations();
-      allow create: if isValidId(bookingId) && isValidBooking(request.resource.data)
-        && request.resource.data.id == bookingId
-        && (
-          isAdmin()
-          || isOperations()
-          || (
-            request.resource.data.status == 'Pending'
-            && request.resource.data.paymentStatus == 'Awaiting link'
-            && request.resource.data.assignedDriverOrGuide == ''
-            && existsAfter(/databases/$(database)/documents/booking_receipts/$(bookingId))
-            && (
-              (request.resource.data.tripId == 'custom-itinerary' && request.resource.data.category == 'custom')
-              || (
-                exists(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
-                && get(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.approvalStatus == 'Approved'
-              )
-            )
-          )
-        );
+      // IAM-authorized Worker writes bypass client Rules. No browser exception,
+      // including staff, may bypass authoritative pricing and API validation.
+      allow create: if false;
       allow update: if isValidId(bookingId) && isValidBooking(request.resource.data)
         && request.resource.data.id == resource.data.id
         // Atomicity Guarantee: non-dispatchable bookings MUST atomically remove supplier_dispatches/{bookingId}
@@ -809,30 +793,16 @@ service cloud.firestore {
       allow delete: if isValidId(logId) && isAdmin();
     }
 
-    // 7B. Booking Verification Receipts (Zero-PII status lookup; Atomically bound to real bookings/{receiptId})
+    // Server-only idempotency mappings; no browser read or write capability.
+    match /booking_requests/{requestId} {
+      allow read, write: if false;
+    }
+
+    // 7B. Booking Verification Receipts (Zero-PII status lookup; created by Worker)
     match /booking_receipts/{receiptId} {
       allow get: if isValidId(receiptId);
       allow list: if isBootstrappedOwner() || isOperations();
-      allow create: if isValidId(receiptId) && isValidBookingReceipt(request.resource.data)
-        && request.resource.data.id == receiptId
-        && existsAfter(/databases/$(database)/documents/bookings/$(receiptId))
-        && getAfter(/databases/$(database)/documents/bookings/$(receiptId)).data.tripId == request.resource.data.tripId
-        && getAfter(/databases/$(database)/documents/bookings/$(receiptId)).data.date == request.resource.data.tripDate
-        && getAfter(/databases/$(database)/documents/bookings/$(receiptId)).data.status == request.resource.data.status
-        && (
-          isAdmin()
-          || isOperations()
-          || (
-            request.resource.data.status == 'Pending'
-            && (
-              request.resource.data.tripId == 'custom-itinerary'
-              || (
-                exists(/databases/$(database)/documents/trips/$(request.resource.data.tripId))
-                && get(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.approvalStatus == 'Approved'
-              )
-            )
-          )
-        );
+      allow create: if false;
       allow update: if isValidId(receiptId) && isValidBookingReceipt(request.resource.data)
         && request.resource.data.id == resource.data.id
         && request.resource.data.tripId == resource.data.tripId

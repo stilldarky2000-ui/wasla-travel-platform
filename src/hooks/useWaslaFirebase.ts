@@ -24,9 +24,10 @@ import {
   updateDoc,
   where,
   writeBatch,
-  runTransaction,
 } from 'firebase/firestore';
 import { Lang } from '../data/i18n';
+import { authFetch } from '../lib/apiAuth';
+import { BookingApiError, bookingErrorMessage, newBookingRequestId, submitBooking } from '../lib/bookingApi';
 import {
   CATEGORY_FALLBACK_IMAGE,
   LocalizedText,
@@ -34,12 +35,12 @@ import {
   TRIPS,
   Trip,
   resolveBundledMediaUrl,
+  getTripStartTimeOptions,
 } from '../data/marketplaceData';
 import {
   AccessRequestRecord,
   ChatThread,
   ComplaintCase,
-  INITIAL_BOOKINGS,
   INITIAL_CHATS,
   INITIAL_COMPLAINTS,
   INITIAL_EMAIL_LOGS,
@@ -634,71 +635,6 @@ function buildSeedFirstPublicCatalog(): Trip[] {
 }
 
 
-function sanitizeBookingForFirestore(
-  booking: PlatformBooking,
-  supplierUid?: string
-): Record<string, unknown> {
-  const safeTripId = truncateText(booking.tripId, 128, 'custom-itinerary');
-  const safeTripTitle = truncateText(booking.tripTitle, 240, 'Wasla Excursion');
-  const safeContact = truncateText(booking.guestContact, 160, 'WhatsApp guest');
-  const safeWhatsapp = booking.guestWhatsapp ? truncateText(booking.guestWhatsapp, 60, '') : undefined;
-  const safeEmail = booking.guestEmail ? truncateText(booking.guestEmail, 160, '') : undefined;
-  const safeSupplier = truncateText(booking.supplierName, 120, 'Wasla City Hosts');
-  const safeDate = truncateText(booking.date, 20, new Date().toISOString().slice(0, 10));
-  const safePickupSpot =
-    booking.pickupSpot === 'Inside Reception' || booking.pickupSpot === 'Outside Main Gate'
-      ? booking.pickupSpot
-      : undefined;
-
-  const safeRoomNumber = booking.roomNumber ? truncateText(booking.roomNumber, 40, '') : undefined;
-  const safeLocationImageUrl =
-    typeof booking.locationImageUrl === 'string' &&
-    booking.locationImageUrl.trim().length > 0 &&
-    booking.locationImageUrl.length <= 250000
-      ? booking.locationImageUrl.trim()
-      : undefined;
-
-  const safeTripStartTime =
-    booking.tripStartTime && booking.tripStartTime.trim().length > 0
-      ? truncateText(booking.tripStartTime, 80, '')
-      : undefined;
-
-  return stripUndefined({
-    id: sanitizeDocId(booking.id, 'WT'),
-    tripId: safeTripId.length >= 2 ? safeTripId : 'custom-itinerary',
-    tripTitle: safeTripTitle.length >= 2 ? safeTripTitle : 'Wasla Excursion',
-    category: booking.category,
-    destination: booking.destination,
-    date: safeDate.length >= 8 ? safeDate : new Date().toISOString().slice(0, 10),
-    tripStartTime: safeTripStartTime || undefined,
-    pickupTime: truncateText(booking.pickupTime, 24, ''),
-    pickupSpot: safePickupSpot,
-    guestName: truncateText(booking.guestName, 120, 'Guest'),
-    guestCountry: truncateText(booking.guestCountry, 80, ''),
-    guestContact: safeContact.length >= 3 ? safeContact : 'WhatsApp',
-    guestWhatsapp: safeWhatsapp || undefined,
-    guestEmail: safeEmail || undefined,
-    guestLang: normalizeLang(booking.guestLang),
-    hotel: truncateText(booking.hotel, 200, 'Hurghada Hotel'),
-    roomNumber: safeRoomNumber || undefined,
-    locationImageUrl: safeLocationImageUrl,
-    adults: clampNumber(booking.adults, 1, 50, 1),
-    children: clampNumber(booking.children, 0, 50, 0),
-    infants: clampNumber(booking.infants ?? 0, 0, 50, 0),
-    grossEur: clampNumber(booking.grossEur, 0, 100000, 0),
-    supplierName: safeSupplier.length >= 2 ? safeSupplier : 'Wasla City Hosts',
-    supplierUid: supplierUid ? supplierUid.slice(0, 128) : undefined,
-    assignedDriverOrGuide: truncateText(booking.assignedDriverOrGuide, 160, ''),
-    paymentStatus: booking.paymentStatus,
-    status: booking.status,
-    notes: truncateText(booking.notes, 800, ''),
-    supplierNotes:
-      booking.supplierNotes !== undefined
-        ? truncateText(booking.supplierNotes, 500, '')
-        : undefined,
-  });
-}
-
 function buildTripEndTimestamp(dateStr: string): Timestamp {
   const cleaned = truncateText(dateStr, 20, new Date().toISOString().slice(0, 10));
   const parsed = new Date(`${cleaned}T23:59:59Z`);
@@ -932,7 +868,7 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
   const prioritizeStaffListenersRef = useRef<boolean>(prioritizeStaffListeners);
   prioritizeStaffListenersRef.current = prioritizeStaffListeners;
   const flushDeferredStaffRef = useRef<(() => void) | null>(null);
-  const [bookings, setBookings] = useState<PlatformBooking[]>(INITIAL_BOOKINGS);
+  const [bookings, setBookings] = useState<PlatformBooking[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierProfile[]>(INITIAL_SUPPLIERS);
   const [chats, setChats] = useState<ChatThread[]>(INITIAL_CHATS);
   const [complaints, setComplaints] = useState<ComplaintCase[]>(INITIAL_COMPLAINTS);
@@ -949,6 +885,7 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
   const seedingLockRef = useRef(false);
   const bookingsLoadedRef = useRef(false);
   const knownBookingIdsRef = useRef<Set<string>>(new Set());
+  const bookingRequestIdsRef = useRef(new Map<string, string>());
   const catalogOwnerScopeRef = useRef({
     uid: user?.uid ?? null,
     role: effectiveRole,
@@ -1111,7 +1048,6 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
           ownerSettingsSnap,
           existingTripsSnap,
           existingSuppliers,
-          existingBookings,
           existingChats,
           existingComplaints,
           existingLogs,
@@ -1122,7 +1058,6 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
           getDoc(doc(db, 'owner_settings', 'platform')).catch(() => null),
           getDocs(query(collection(db, 'trips'), limit(1))).catch(() => null),
           getDocs(query(collection(db, 'suppliers'), limit(1))).catch(() => null),
-          getDocs(query(collection(db, 'bookings'), limit(1))).catch(() => null),
           getDocs(query(collection(db, 'chats'), limit(1))).catch(() => null),
           getDocs(query(collection(db, 'complaints'), limit(1))).catch(() => null),
           getDocs(query(collection(db, 'email_logs'), limit(1))).catch(() => null),
@@ -1182,36 +1117,6 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
               });
             } catch (err) {
               console.warn(`Seed supplier ${sup.id} skipped:`, err);
-            }
-          }
-        }
-
-        if (existingBookings?.empty) {
-          for (const bk of INITIAL_BOOKINGS) {
-            try {
-              await setDoc(doc(db, 'bookings', bk.id), {
-                ...sanitizeBookingForFirestore(bk),
-                createdAt:
-                  typeof bk.createdAtMs === 'number' && bk.createdAtMs > 0
-                    ? Timestamp.fromMillis(bk.createdAtMs)
-                    : serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
-              const safeBkId = sanitizeDocId(bk.id, 'WT');
-              await setDoc(doc(db, 'booking_receipts', safeBkId), {
-                ...buildBookingReceiptFields(bk),
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              }).catch(() => {});
-              if (isSupplierVisibleBookingStatus(bk.status) && bk.supplierUid) {
-                await setDoc(doc(db, 'supplier_dispatches', safeBkId), {
-                  ...buildSupplierDispatchFields(bk, bk.supplierUid),
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                }).catch(() => {});
-              }
-            } catch (err) {
-              console.warn(`Seed booking ${bk.id} skipped:`, err);
             }
           }
         }
@@ -1347,9 +1252,7 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
                   showDesktopBookingNotification(newest);
                 }
               }
-              if (list.length > 0) {
-                setBookings(list);
-              }
+              setBookings(list);
             },
             (err) => console.warn('Bookings listener warning:', err)
           )
@@ -2086,71 +1989,68 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
 
   const createBookingInDb = useCallback(
     async (booking: PlatformBooking, options?: { suppressSelfAlert?: boolean }) => {
-      const bookingWithTs: PlatformBooking = { ...booking, createdAtMs: Date.now() };
-      if (!firestoreSeeded && effectiveRole === 'none') {
-        throw new Error('Booking storage is not ready. Please try again.');
+      if (effectiveRole !== 'owner' && effectiveRole !== 'operations') {
+        throw new Error('Use the guest booking form to submit a booking request.');
       }
-      const resolvedSupplierUid = resolveBookingSupplierUid(booking);
-      const sanitized = sanitizeBookingForFirestore(booking, resolvedSupplierUid || undefined);
-      const bookingId = String(sanitized.id);
+      const trip = trips.find(item => item.id === booking.tripId);
+      if (!trip) throw new Error('Choose an existing catalogue trip. Custom requests are arranged manually on WhatsApp.');
+      const guestEmail = booking.guestEmail || booking.guestContact.match(/[^\s·]+@[^\s·]+\.[^\s·]+/)?.[0] || '';
+      const guestWhatsapp = booking.guestWhatsapp || booking.guestContact.split('·')[0].trim();
+      if (!guestEmail || guestWhatsapp.replace(/\D/g, '').length < 6) {
+        throw new Error('A guest email and WhatsApp number are required to create a booking.');
+      }
+      const departureTime = trip.category === 'transfers'
+        ? /^\d{2}:\d{2}$/.test(booking.tripStartTime || '') ? booking.tripStartTime : undefined
+        : getTripStartTimeOptions(trip)[0];
+      if (trip.category === 'transfers' && !departureTime) {
+        throw new Error('A transfer departure time in HH:MM format is required. Use the guest booking form to select it.');
+      }
+      const input = {
+        tripId: trip.id,
+        date: booking.date,
+        optionId: trip.options?.[0]?.id,
+        transferZoneId: 'hurghada',
+        departureTime,
+        adults: booking.adults,
+        children: booking.children,
+        infants: booking.infants ?? 0,
+        guestName: booking.guestName,
+        guestEmail,
+        guestWhatsapp,
+        guestCountry: booking.guestCountry,
+        guestLang: booking.guestLang,
+        hotel: booking.hotel,
+        roomNumber: booking.roomNumber,
+        notes: booking.notes,
+        expectedTotalEur: booking.grossEur,
+        turnstileToken: '', // Only the API may exempt a verified Owner/Operations user.
+      };
+      let requestId = bookingRequestIdsRef.current.get(booking.id);
+      if (!requestId) {
+        requestId = newBookingRequestId();
+        bookingRequestIdsRef.current.set(booking.id, requestId);
+      }
       try {
-        // Atomic batch: bookings/{id} + booking_receipts/{id} (+ supplier_dispatches/{id} if already Confirmed by Owner/Ops)
-        await runTransaction(db, async (batch) => {
-          if ((await batch.get(doc(db, 'booking_receipts', bookingId))).exists()) throw new Error('Booking reference already exists. Please try again.');
-          batch.set(doc(db, 'bookings', bookingId), {
-            ...sanitized,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-
-          batch.set(doc(db, 'booking_receipts', bookingId), {
-            ...buildBookingReceiptFields({
-              id: bookingId,
-              tripId: String(sanitized.tripId),
-              date: String(sanitized.date),
-              status: booking.status,
-            }),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-
-          if (
-            (effectiveRole === 'owner' || effectiveRole === 'operations') &&
-            isSupplierVisibleBookingStatus(booking.status) &&
-            resolvedSupplierUid
-          ) {
-            batch.set(doc(db, 'supplier_dispatches', bookingId), {
-              ...buildSupplierDispatchFields(
-                { ...bookingWithTs, id: bookingId, supplierUid: resolvedSupplierUid },
-                resolvedSupplierUid
-              ),
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          }
-
-        });
-
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `bookings/${bookingId}`);
-        throw err;
+        const result = await submitBooking({ ...input, requestId }, authFetch);
+        const saved = result.booking;
+        const bookingWithTs: PlatformBooking = {
+          ...saved,
+          guestContact: saved.guestContact || [saved.guestWhatsapp, saved.guestEmail].filter(Boolean).join(' · '),
+          pickupTime: saved.pickupTime || 'TBD',
+          assignedDriverOrGuide: saved.assignedDriverOrGuide || '',
+          createdAtMs: Date.now(),
+        };
+        setBookings(previous => [bookingWithTs, ...previous.filter(item => item.id !== saved.id)]);
+        knownBookingIdsRef.current.add(saved.id);
+        if (!options?.suppressSelfAlert) {
+          setLatestNewBooking(bookingWithTs);
+          try { playNewBookingChime(); showDesktopBookingNotification(bookingWithTs); } catch { /* A local alert never changes the result of a saved request. */ }
+        }
+      } catch (error) {
+        throw new Error(bookingErrorMessage(error instanceof BookingApiError ? error : new BookingApiError('REQUEST_FAILED', 0), 'en'));
       }
-      setBookings((prev) => [bookingWithTs, ...prev.filter(b => b.id !== booking.id)]);
-      knownBookingIdsRef.current.add(booking.id);
-      if (effectiveRole !== 'none' && !options?.suppressSelfAlert) {
-        setLatestNewBooking(booking);
-        try {
-          playNewBookingChime();
-          showDesktopBookingNotification(booking);
-        } catch { /* Local alerts never turn a committed booking into a save failure. */ }
-      }
-
     },
-    [
-      firestoreSeeded,
-      effectiveRole,
-      resolveBookingSupplierUid,
-    ]
+    [effectiveRole, trips]
   );
 
   const createChatInDb = useCallback(
@@ -2888,7 +2788,7 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
 
   const testBookingAlert = useCallback(() => {
     playNewBookingChime(true);
-    const sample: PlatformBooking | undefined = bookings[0] || INITIAL_BOOKINGS[0];
+    const sample: PlatformBooking | undefined = bookings[0];
     if (!sample) return;
     setLatestNewBooking({ ...sample, id: sample.id });
     showDesktopBookingNotification(sample);
