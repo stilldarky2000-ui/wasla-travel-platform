@@ -1,5 +1,13 @@
 # Reproducible dependency installation
 
+## release-prep validation — 2026-12-03
+
+Task 1 synchronizes the npm lockfile with the existing compression dependencies without changing any previously locked package version. npm 11.20.0 is declared in package.json. bun.lock is retained unchanged and is no longer an actively maintained installation path. Install root and Functions dependencies explicitly with npm ci and npm ci --prefix functions; pretest only builds the already installed Functions dependencies and no longer runs npm install.
+
+Six local consistency checks passed: manifest/lock range agreement, locked entries for every direct dependency, unchanged previously locked versions, unchanged bun.lock content, the declared npm version, and an installation-free pretest. git diff --check passed. An offline npm ci --dry-run --ignore-scripts completed successfully. A dry run does not install packages and is not evidence of a successful build.
+
+The actual clean installation was attempted in a separate work/wasla-task1-clean directory. Root and Functions installations stopped because the execution environment denied connections to registry.npmjs.org (EACCES). Automatic approval also rejected elevated package downloads. No install lifecycle scripts, deployment, or cloud changes were performed. The production build and complete test suite remain unverified for this change. Task 1 is therefore not accepted as complete, and the Cloudflare migration tasks must not start until the clean install, build, and tests succeed.
+
 ## Cause and scoped fix
 
 A fresh npm ci failed with EUSAGE because package-lock.json did not describe the dependencies declared in package.json. Attempting to regenerate it normally then failed with ERESOLVE: the root declared esbuild ^0.25.0, while the locked Vite 8.3.8 requires the optional peer esbuild ^0.27.0 or ^0.28.0.
