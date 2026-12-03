@@ -474,6 +474,9 @@ function normalizeRemoteTripImages(trip: Trip, fallbackImages?: string[]): strin
 
 const REPO_MANAGED_PHOTO_TRIP_IDS = new Set([
   'orange-bay-small-group',
+  'dolphin-house-snorkeling',
+  'paradise-island-premium',
+  'hula-hula-island',
   'hurghada-diving-snorkeling-boat',
   'luxor-valley-small-van',
   'cairo-pyramids-gem-day',
