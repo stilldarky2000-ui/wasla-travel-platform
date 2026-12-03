@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES, assertReleaseFeatureEnabled } from '../../lib/releaseFeatures';
 import React, { useMemo, useRef, useState } from 'react';
 import { authFetch } from '../../lib/apiAuth';
 import {
@@ -438,6 +439,7 @@ export const OwnerTripEditorModal: React.FC<OwnerTripEditorModalProps> = ({
       const notAllowLines = splitLines(notAllowedText);
       const knowLines = splitLines(knowBeforeText);
 
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/trips/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -997,9 +999,9 @@ export const OwnerTripEditorModal: React.FC<OwnerTripEditorModalProps> = ({
         <form onSubmit={handleSave} className="p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
             <span className="text-xs text-[#475569]">
-              Write in English or Arabic, then auto-translate EN / AR / DE and preview live before saving.
+              Enter and review the English, Arabic, and German text manually, then preview before saving.
             </span>
-            <button
+            {RELEASE_FEATURES.ai && (<button
               type="button"
               disabled={translating}
               onClick={handleAutoTranslate}
@@ -1007,7 +1009,7 @@ export const OwnerTripEditorModal: React.FC<OwnerTripEditorModalProps> = ({
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{translating ? 'Translating...' : 'Auto-Translate EN / AR / DE'}</span>
-            </button>
+            </button>)}
           </div>
 
           {translateNotice && (

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Lang } from '../data/i18n';
+import { RELEASE_FEATURES } from '../lib/releaseFeatures';
 
 const INITIAL_ENV_KEY =
   (typeof process !== 'undefined' &&
@@ -20,7 +21,7 @@ export const WaslaMapsProvider: React.FC<{
   const [apiKey, setApiKey] = useState<string>(INITIAL_ENV_KEY);
 
   useEffect(() => {
-    if (apiKey) return;
+    if (!RELEASE_FEATURES.maps || apiKey) return;
     let cancelled = false;
     fetch('/api/maps-config')
       .then((res) => (res.ok ? res.json() : null))
@@ -37,7 +38,7 @@ export const WaslaMapsProvider: React.FC<{
     };
   }, [apiKey]);
 
-  if (!apiKey) {
+  if (!RELEASE_FEATURES.maps || !apiKey) {
     return <>{children}</>;
   }
 

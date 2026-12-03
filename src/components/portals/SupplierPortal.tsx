@@ -1,3 +1,4 @@
+import { assertReleaseFeatureEnabled } from '../../lib/releaseFeatures';
 import React, { useMemo, useRef, useState } from 'react';
 import { Check, Clock, Eye, ImagePlus, Languages, Pencil, Plus, ShieldCheck, Ship, Sparkles, Trash2, Upload } from 'lucide-react';
 import { authFetch } from '../../lib/apiAuth';
@@ -502,6 +503,7 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({
     const rawKnow = splitLines(knowBeforeText);
 
     try {
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/trips/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -559,8 +561,8 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({
       await onAddTrip(newTrip);
       setAddedBanner(
         isOwnerUser
-          ? `Published “${newTrip.name.en}” in EN/AR/DE (${newTrip.options?.length || 1} option(s), ${newTrip.images.length} photo(s)).`
-          : `Submitted “${newTrip.name.en}” with auto-translation (EN/AR/DE) for Owner Approval before going live.`
+          ? `Published “${newTrip.name.en}” using the entered text (${newTrip.options?.length || 1} option(s), ${newTrip.images.length} photo(s)).`
+          : `Submitted “${newTrip.name.en}” using the entered text for Owner Approval before going live.`
       );
       setTitle('');
       setShortDesc('');
@@ -1478,10 +1480,10 @@ export const SupplierPortal: React.FC<SupplierPortalProps> = ({
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {publishing
-                      ? 'Auto-translating (EN/AR/DE) & Saving...'
+                      ? 'Saving...'
                       : isOwnerUser
-                      ? 'Auto-Translate & Publish Live'
-                      : 'Auto-Translate & Submit for Owner Approval'}
+                      ? 'Publish Live'
+                      : 'Submit for Owner Approval'}
                   </span>
                 </button>
               </div>

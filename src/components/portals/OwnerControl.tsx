@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES, assertReleaseFeatureEnabled } from '../../lib/releaseFeatures';
 import { ConversationWorkspace } from '../conversations/ConversationPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { authFetch } from '../../lib/apiAuth';
@@ -873,6 +874,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
       return next;
     });
     try {
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1221,6 +1223,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
             ].join('\n');
 
       const prompt = `Draft ONLY a warm, concise, ready-to-send customer reply (no intro, no quotes) in language "${targetLang}" for Wasla Travel Operations based on:\n${contextSummary}`;
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/owner/copilot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1355,7 +1358,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
       recommendedTab = 'overview';
     } else if (copilotAttention > 0) {
       recommendedTab = 'copilot';
-    } else if (topCommission > 0) {
+    } else if (RELEASE_FEATURES.ads && topCommission > 0) {
       recommendedTab = 'ads';
     }
 
@@ -1450,7 +1453,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
         severity: 'medium',
       });
     }
-    if (focusItems.length < 3 && topTrip) {
+    if (RELEASE_FEATURES.ads && focusItems.length < 3 && topTrip) {
       focusItems.push({
         id: 'focus-ads',
         tab: 'ads',
@@ -1490,6 +1493,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   ]);
 
   const jumpToPriority = (tab: OwnerTab, subTab?: CatalogSubTab, focusId?: string) => {
+    if (tab === 'ads' && !RELEASE_FEATURES.ads) return;
     const page: OwnerWorkspacePage = tab === 'catalog'
       ? subTab === 'suppliers' ? 'suppliers' : 'trips'
       : tab === 'copilot'
@@ -1591,6 +1595,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
     setBriefingLoading(true);
     setBriefingError(null);
     try {
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/owner/copilot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1651,6 +1656,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
     voiceAbortRef.current = controller;
 
     try {
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/owner/copilot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1783,6 +1789,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
   };
 
   const startVoiceRecording = async (targetMode: 'copilot' | 'reply' = 'copilot') => {
+    if (!RELEASE_FEATURES.voice) return;
     if (isRecordingVoice) {
       stopVoiceRecording();
       return;
@@ -1924,6 +1931,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
           try {
             const audioBase64 = await blobToBase64(audioBlob);
             const activeVoiceMode = voiceActionModeRef.current;
+            assertReleaseFeatureEnabled('ai');
             const res = await authFetch('/api/owner/copilot', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -2024,6 +2032,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
     setCopiedAd(false);
 
     try {
+      assertReleaseFeatureEnabled('ads');
       const res = await authFetch('/api/ads/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2203,7 +2212,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                   <span>{isAr ? 'إنشاء رحلة جديدة' : 'New Trip'}</span>
                 </button>
               )}
-              {ownerWorkspacePage === 'settings' && activeTab !== 'ads' && (
+              {RELEASE_FEATURES.ads && ownerWorkspacePage === 'settings' && activeTab !== 'ads' && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('ads')}
@@ -3436,7 +3445,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
         {/* ============================================================ */}
         {/* TAB 4: GROWTH & AD CAMPAIGN STUDIO                           */}
         {/* ============================================================ */}
-        {activeTab === 'ads' && (
+        {RELEASE_FEATURES.ads && activeTab === 'ads' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {/* Left: Ad Campaign Configurator + Unit Economics */}
             <div className="lg:col-span-5 rounded-xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-4">
@@ -4082,8 +4091,8 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                   </div>
                   <h2 className="text-base sm:text-lg font-semibold text-[#0F2233]">
                     {isAr
-                      ? 'متابعة محادثات العملاء والإيميلات والرد السريع أو تفعيل رادار التشغيل'
-                      : 'Manage WhatsApp dispatches, guest emails, and executive operational radar'}
+                      ? 'متابعة محادثات العملاء والإيميلات والرد اليدوي'
+                      : 'Manage WhatsApp dispatches and guest emails manually'}
                   </h2>
                 </div>
 
@@ -4100,7 +4109,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                       <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isAr ? 'صندوق المراسلات' : 'Inbox & Emails'}</span>
                     </button>
-                    <button
+                    {RELEASE_FEATURES.ai && (<button
                       type="button"
                       onClick={() => setInboxSubView('radar')}
                       className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 cursor-pointer whitespace-nowrap ${
@@ -4109,12 +4118,12 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                     >
                       <Bot className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isAr ? 'الرادار التنفيذي والخطة' : 'Executive Radar & Plan'}</span>
-                    </button>
+                    </button>)}
                   </div>
                 </div>
               </div>
 
-              {inboxSubView === 'radar' && (
+              {RELEASE_FEATURES.ai && inboxSubView === 'radar' && (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C8C2B8]/60 pt-3">
                     <span className="text-xs font-medium text-[#0F2233]">
@@ -4210,7 +4219,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
               )}
             </div>
 
-            {inboxSubView === 'radar' ? (
+            {RELEASE_FEATURES.ai && inboxSubView === 'radar' ? (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Left 7 Cols: Executive AI Briefing Output */}
                 <div className="lg:col-span-7 space-y-5">
@@ -4389,7 +4398,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                     }}
                     className="flex items-center gap-2 border-t border-[#CCFBF1] pt-3"
                   >
-                    <button
+                    {RELEASE_FEATURES.voice && (<button
                       type="button"
                       onClick={() => void startVoiceRecording('copilot')}
                       disabled={chatLoading}
@@ -4408,7 +4417,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                       ) : (
                         <Mic className="h-4 w-4" aria-hidden="true" />
                       )}
-                    </button>
+                    </button>)}
                     <input
                       type="text"
                       value={copilotQuestion}
@@ -4480,7 +4489,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                       </button>
                     </div>
 
-                    <button
+                    {RELEASE_FEATURES.ai && (<button
                       type="button"
                       onClick={() => {
                         setSelectedInboxKey('copilot');
@@ -4494,7 +4503,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                     >
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       <span>AI Copilot</span>
-                    </button>
+                    </button>)}
                   </div>
 
                   {/* Quick Search */}
@@ -4694,8 +4703,8 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                         <Bot className="h-4 w-4" aria-hidden="true" />
                         <span>
                           {copilotLang === 'ar'
-                            ? 'مساعد AI Copilot التنفيذي، اسأل أي سؤال عن الشركة أو المراسلات'
-                            : 'AI Copilot Executive Assistant'}
+                            ? 'اختر مراسلة من القائمة'
+                            : 'Choose a message from the inbox'}
                         </span>
                       </div>
                       {unifiedInboxEntries.length > 0 && (
@@ -4718,7 +4727,9 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                     ref={composerMode === 'copilot' || !selectedInboxItem ? chatThreadRef : replyThreadRef}
                     className="flex-1 overflow-y-auto space-y-3 pe-1 scroll-smooth"
                   >
-                    {composerMode === 'copilot' || !selectedInboxItem ? (
+                    {!RELEASE_FEATURES.ai && !selectedInboxItem ? (
+                      <p className="rounded-xl border border-dashed border-[#5EEAD4] bg-white/85 p-4 text-xs text-[#334155]">{isAr ? 'اختر مراسلة لعرضها والرد يدويًا.' : 'Choose a message to view and reply manually.'}</p>
+                    ) : composerMode === 'copilot' || !selectedInboxItem ? (
                       copilotMessages.length === 0 && !chatLoading ? (
                         <div className="space-y-3">
                           <div className="rounded-xl border border-dashed border-[#5EEAD4] bg-white/85 p-4 text-xs text-[#334155] leading-relaxed">
@@ -5029,7 +5040,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                                   <div dir="auto">{msg.text}</div>
                                   {msg.sender !== 'operator' && (
                                     <div className="mt-1.5 border-t border-[#E2E8F0] pt-1">
-                                      <button
+                                      {RELEASE_FEATURES.ai && (<button
                                         type="button"
                                         onClick={() =>
                                           void handleToggleOwnerMsgTranslation(
@@ -5052,7 +5063,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                                           aria-hidden="true"
                                         />
                                         <span>ترجمة</span>
-                                      </button>
+                                      </button>)}
 
                                       {ownerExpandedTranslations[msg.id] && (
                                         <div
@@ -5150,7 +5161,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                           >
                             {copilotLang === 'ar' ? 'الرد في المراسلة' : 'Reply to Guest'}
                           </button>
-                          <button
+                          {RELEASE_FEATURES.ai && (<button
                             type="button"
                             onClick={() => setComposerMode('copilot')}
                             className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 cursor-pointer ${
@@ -5159,11 +5170,11 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                           >
                             <Sparkles className="h-3 w-3" aria-hidden="true" />
                             <span>AI Copilot</span>
-                          </button>
+                          </button>)}
                         </div>
 
                         {composerMode === 'reply' && (
-                          <button
+                          (RELEASE_FEATURES.ai && (<button
                             type="button"
                             onClick={() => void handleDraftReplyWithCopilot()}
                             disabled={draftingAiReply}
@@ -5179,12 +5190,12 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                                 ? 'صياغة رد ذكي بلغة العميل'
                                 : 'AI Draft Reply'}
                             </span>
-                          </button>
+                          </button>))
                         )}
                       </div>
                     )}
 
-                    <form
+                    {(RELEASE_FEATURES.ai || selectedInboxItem) && (<form
                       onSubmit={(e) => {
                         e.preventDefault();
                         if (isRecordingVoice) {
@@ -5199,7 +5210,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                       }}
                       className="flex items-center gap-2"
                     >
-                      <button
+                      {RELEASE_FEATURES.voice && (<button
                         type="button"
                         onClick={() =>
                           void startVoiceRecording(
@@ -5223,7 +5234,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                         ) : (
                           <Mic className="h-4 w-4" aria-hidden="true" />
                         )}
-                      </button>
+                      </button>)}
 
                       <input
                         type="text"
@@ -5247,8 +5258,8 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                               : 'Speak via mic or ask AI Copilot...'
                             : selectedInboxItem.kind === 'whatsapp'
                             ? copilotLang === 'ar'
-                              ? `اكتب أو أملِ ردك للعميل ${selectedInboxItem.title}...`
-                              : `Write or dictate reply to ${selectedInboxItem.title}...`
+                              ? `اكتب ردك للعميل ${selectedInboxItem.title}...`
+                              : `Write your reply to ${selectedInboxItem.title}...`
                             : copilotLang === 'ar'
                             ? 'اكتب رد أو متابعة لهذا الإيميل...'
                             : 'Write a follow-up reply for this email...'
@@ -5280,7 +5291,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                             : 'Send Reply'}
                         </span>
                       </button>
-                    </form>
+                    </form>)}
                   </div>
                 </div>
               </div>

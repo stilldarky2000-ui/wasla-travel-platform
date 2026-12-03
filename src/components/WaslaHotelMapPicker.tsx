@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Building2, Check, Loader2, MapPin, Search, Sparkles, X } from 'lucide-react';
 import { Lang } from '../data/i18n';
+import { RELEASE_FEATURES } from '../lib/releaseFeatures';
 import {
   DestinationRegion,
   OUTER_TRANSFER_ZONES,
@@ -215,7 +216,7 @@ export const WaslaHotelMapPicker: React.FC<WaslaHotelMapPickerProps> = ({
   placeholder,
 }) => {
   const rawPlacesLib = useMapsLibrary('places');
-  const placesLib = rawPlacesLib as unknown as PlacesLibraryLike | null;
+  const placesLib = RELEASE_FEATURES.maps ? rawPlacesLib as unknown as PlacesLibraryLike | null : null;
   const sessionTokenRef = useRef<object | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 

@@ -1,3 +1,4 @@
+import { RELEASE_FEATURES, assertReleaseFeatureEnabled } from '../../lib/releaseFeatures';
 import { PAYMENT_POLICY_COPY } from '../../data/bookingPolicyCopy';
 import { ConversationWorkspace } from '../conversations/ConversationPanel';
 import { createBookingReference } from '../../lib/bookingReference';
@@ -804,6 +805,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
       [...activeThread.messages].reverse().find((m) => m.sender === 'customer')?.text || '';
 
     try {
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -890,6 +892,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
       return next;
     });
     try {
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -976,6 +979,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
     setComplaintAiNote((prev) => ({ ...prev, [c.id]: '' }));
 
     try {
+      assertReleaseFeatureEnabled('ai');
       const res = await authFetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2742,7 +2746,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
 
                           {msg.sender !== 'operator' && (
                             <div className="mt-1.5 border-t border-[#E2E8F0] pt-1">
-                              <button
+                              {RELEASE_FEATURES.ai && (<button
                                 type="button"
                                 onClick={() =>
                                   void handleToggleMessageTranslation(
@@ -2759,7 +2763,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                                   }`}
                                 />
                                 <span>{isAr ? 'ترجمة' : 'Translate'}</span>
-                              </button>
+                              </button>)}
 
                               {expandedTranslations[msg.id] && (
                                 <div
@@ -2793,7 +2797,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                     <div className="border-t-2 border-[#CBD5E1] p-4 space-y-2.5 bg-white">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
+                          {RELEASE_FEATURES.ai && (<button
                             type="button"
                             disabled={aiLoading}
                             onClick={() => void handleDraftWithAi()}
@@ -2813,9 +2817,9 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                                 ? 'تجهيز رد ذكي بلغة العميل'
                                 : 'Smart Draft in Guest Language'}
                             </span>
-                          </button>
+                          </button>)}
 
-                          <select
+                          {RELEASE_FEATURES.ai && (<select
                             value={replyLangOverride}
                             onChange={(e) => setReplyLangOverride(e.target.value)}
                             aria-label="Target reply language"
@@ -2832,7 +2836,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                             <option value="fr">Français (FR)</option>
                             <option value="ru">Русский (RU)</option>
                             <option value="it">Italiano (IT)</option>
-                          </select>
+                          </select>)}
                         </div>
 
                         {aiDraftMeta && (
@@ -3323,7 +3327,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                         <div className="rounded-xl border-2 border-[#0F2233] bg-white p-4 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div className="flex flex-wrap items-center gap-2">
-                              <button
+                              {RELEASE_FEATURES.ai && (<button
                                 type="button"
                                 disabled={!!complaintAiLoading[c.id]}
                                 onClick={() => void handleComplaintSmartDraft(c)}
@@ -3343,9 +3347,9 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                                     ? 'تجهيز رد ذكي'
                                     : 'Smart Reply Draft'}
                                 </span>
-                              </button>
+                              </button>)}
 
-                              <select
+                              {RELEASE_FEATURES.ai && (<select
                                 value={replyLang}
                                 onChange={(e) =>
                                   setComplaintReplyLang((prev) => ({
@@ -3367,7 +3371,7 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                                 <option value="fr">Français (FR)</option>
                                 <option value="it">Italiano (IT)</option>
                                 <option value="ru">Русский (RU)</option>
-                              </select>
+                              </select>)}
                             </div>
 
                             {complaintAiNote[c.id] && (

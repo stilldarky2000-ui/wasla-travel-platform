@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { authFetch } from '../../lib/apiAuth';
 import { readConversationResponse } from '../../lib/conversationApi';
+import { RELEASE_FEATURES, assertReleaseFeatureEnabled } from '../../lib/releaseFeatures';
 import type { PlatformBooking } from '../../data/platformData';
 
 interface Message { id: string; text: string; authorName: string; sender: string; createdAt: string; internal?: boolean; emailStatus?: string; }
@@ -24,6 +25,7 @@ export function ConversationPanel({ bookingId, staff = false, ar = false, initia
   const token = new URLSearchParams(window.location.hash.slice(1)).get('conversationToken') || '';
   const base = `/api/${staff ? 'staff' : 'guest'}/conversations/${encodeURIComponent(bookingId)}`;
   const call = useCallback(async (suffix = '', options: RequestInit = {}) => {
+    assertReleaseFeatureEnabled('websiteMessages');
     const response = await (staff ? authFetch : fetch)(base + suffix, { ...options, cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(staff ? {} : { 'X-Conversation-Token': token }) } });
     const result = await readConversationResponse(response, ar);
     if (!suffix && !options.method && (!Array.isArray(result.items) || !result.booking)) {
@@ -43,6 +45,7 @@ export function ConversationPanel({ bookingId, staff = false, ar = false, initia
     });
   }, [call, data, staff]);
   useEffect(() => {
+    if (!RELEASE_FEATURES.websiteMessages) return;
     generation.current++;
     olderPagesLoaded.current = false;
     setData(null); setText(initialText); setError(''); setNotice(''); setInternal(false); requestRef.current = null;
@@ -75,6 +78,7 @@ export function ConversationPanel({ bookingId, staff = false, ar = false, initia
     setError(''); try { await call('', { method: 'PATCH', body: JSON.stringify({ status, claim }) }); await refresh(); } catch (e) { setError((e as Error).message); }
   };
   const draft = async () => {
+    if (!RELEASE_FEATURES.ai) return;
     if (!data || internal) return;
     const version = generation.current; const original = text;
     setDrafting(true); setError('');
@@ -89,6 +93,7 @@ export function ConversationPanel({ bookingId, staff = false, ar = false, initia
     } catch (e) { if (version === generation.current) setError((e as Error).message); } finally { setDrafting(false); }
   };
   const messages = [...(data?.items || []), ...(staff ? data?.notes || [] : [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  if (!RELEASE_FEATURES.websiteMessages) return <p role="status">{ar ? 'رسائل الموقع غير متاحة في هذا الإصدار. تواصل مع فريق العمليات عبر بيانات الدعم في حجزك.' : 'Website messages are unavailable in this release. Contact Operations using the support details on your booking.'}</p>;
   return <section className="min-w-0 w-full space-y-3 text-[#0F2233]" dir={ar ? 'rtl' : 'ltr'}>
     <header className={box}><h2 className="font-bold text-lg">{staff ? (ar ? 'محادثة العميل' : 'Guest conversation') : (ar ? 'حجزك والتواصل مع وصلة' : 'Your booking & Wasla support')}</h2><p className="text-sm">{bookingId} · {data?.booking.guestName} · {data?.booking.tripTitle}</p></header>
     {data && <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
@@ -111,7 +116,7 @@ export function ConversationPanel({ bookingId, staff = false, ar = false, initia
     {error && <p role="alert" className="text-red-700 rounded-lg bg-red-50 p-3">{error}</p>}
     {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
     {data && <form onSubmit={send} className={box + (internal ? ' border-amber-400 bg-amber-50' : '')}>
-      {staff && <div className="flex flex-wrap gap-3 mb-3"><label><input type="checkbox" checked={internal} disabled={busy || drafting} onChange={e => setInternal(e.target.checked)} /> {ar ? 'ملاحظة داخلية، للفريق فقط' : 'Internal note، team only'}</label>{!internal && <><button type="button" disabled={drafting || busy} onClick={() => void draft()} className="underline disabled:opacity-50">{drafting ? (ar ? 'جارٍ تجهيز المسودة…' : 'Drafting…') : (ar ? 'مساعد الردود' : 'Reply assistant')}</button><select aria-label="Reply language" value={language} onChange={e => setLanguage(e.target.value)} className="border rounded"><option value="auto">{ar ? 'لغة العميل' : 'Guest language'}</option>{['ar','en','de','fr','it','es','nl','pl','ru'].map(code => <option key={code}>{code}</option>)}</select></>}</div>}
+      {staff && <div className="flex flex-wrap gap-3 mb-3"><label><input type="checkbox" checked={internal} disabled={busy || drafting} onChange={e => setInternal(e.target.checked)} /> {ar ? 'ملاحظة داخلية، للفريق فقط' : 'Internal note، team only'}</label>{RELEASE_FEATURES.ai && !internal && <><button type="button" disabled={drafting || busy} onClick={() => void draft()} className="underline disabled:opacity-50">{drafting ? (ar ? 'جارٍ تجهيز المسودة…' : 'Drafting…') : (ar ? 'مساعد الردود' : 'Reply assistant')}</button><select aria-label="Reply language" value={language} onChange={e => setLanguage(e.target.value)} className="border rounded"><option value="auto">{ar ? 'لغة العميل' : 'Guest language'}</option>{['ar','en','de','fr','it','es','nl','pl','ru'].map(code => <option key={code}>{code}</option>)}</select></>}</div>}
       <textarea aria-label={internal ? 'Internal note' : 'Message'} dir="auto" rows={3} maxLength={4000} disabled={busy || drafting} value={text} onChange={e => setText(e.target.value)} placeholder={ar ? 'اكتب رسالتك هنا…' : 'Write your message…'} className="w-full rounded-lg border p-3 bg-white" />
       <button disabled={busy || drafting || !text.trim()} className="mt-2 rounded-lg bg-[#EE5426] text-white font-bold px-5 py-2 disabled:opacity-50">{busy ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : internal ? (ar ? 'حفظ ملاحظة داخلية' : 'Save internal note') : (staff ? (ar ? 'إرسال للعميل' : 'Send to guest') : (ar ? 'إرسال لفريق العمليات' : 'Send to Operations'))}</button>
     </form>}
@@ -138,15 +143,17 @@ export function OperationsInbox({ bookings, ar = false, initialBookingId = '', i
   const [next, setNext] = useState('');
   const [error, setError] = useState('');
   const load = useCallback(async (page = '') => {
+    assertReleaseFeatureEnabled('websiteMessages');
     const response = await authFetch('/api/staff/conversations?' + new URLSearchParams({ pageToken: page }));
     const result = await readConversationResponse(response, ar);
     if (!Array.isArray(result.items)) throw new Error(ar ? 'إصدار خدمة المحادثات غير متوافق. يلزم تحديث السيرفر.' : 'Messaging API version mismatch. Update the backend.');
     setError('');
     setSummaries(previous => [...new Map([...previous, ...result.items].map(item => [item.id, item])).values()]); setNext(result.nextPageToken);
   }, [ar]);
-  useEffect(() => { void load().catch(e => setError(e.message)); const timer = window.setInterval(() => { void load().catch(e => setError(e.message)); }, 30000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => { if (!RELEASE_FEATURES.websiteMessages) return; void load().catch(e => setError(e.message)); const timer = window.setInterval(() => { void load().catch(e => setError(e.message)); }, 30000); return () => window.clearInterval(timer); }, [load]);
   const summary = new Map(summaries.map(s => [s.id, s]));
   const visible = bookings.filter(b => `${b.id} ${b.guestName} ${b.tripTitle}`.toLowerCase().includes(query.toLowerCase()) && (filter === 'all' || (summary.get(b.id)?.status || 'new') === filter)).sort((a, b) => String(summary.get(b.id)?.updatedAt || '').localeCompare(String(summary.get(a.id)?.updatedAt || '')));
+  if (!RELEASE_FEATURES.websiteMessages) return null;
   return <section ref={sectionRef} className="min-w-0 space-y-3" dir={ar ? 'rtl' : 'ltr'}>
     <p className="text-xs text-slate-500">{ar ? 'رسائل الموقع مرتبطة بالحجز. الملاحظات الداخلية للفريق فقط.' : 'Website messages stay with the booking. Internal notes are team-only.'}</p>
     {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -163,6 +170,7 @@ export function ConversationWorkspace({ bookings, ar = false }: { bookings: Plat
   const dialog = useRef<HTMLDialogElement | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
+    if (!RELEASE_FEATURES.websiteMessages) return;
     const open = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       setRequest({ bookingId: String(detail?.bookingId || ''), text: String(detail?.text || '') });
@@ -178,6 +186,7 @@ export function ConversationWorkspace({ bookings, ar = false }: { bookings: Plat
     if (element && !element.open) element.showModal();
     return () => { element?.close(); document.body.style.overflow = overflow; trigger.current?.focus(); };
   }, [request]);
+  if (!RELEASE_FEATURES.websiteMessages) return null;
   return <>
     <div className="flex justify-end mb-2" dir={ar ? 'rtl' : 'ltr'}>
       <button ref={trigger} type="button" onClick={() => setRequest({ bookingId: '', text: '' })} className="inline-flex items-center gap-2 rounded-lg border border-[#99D5CB] bg-[#F0FDFA] px-3 py-2 text-xs font-bold text-[#0F766E] hover:bg-[#CCFBF1]">
@@ -199,5 +208,5 @@ export function ConversationWorkspace({ bookings, ar = false }: { bookings: Plat
 export function GuestConversationPage() {
   const bookingId = new URLSearchParams(window.location.search).get('conversation') || '';
   const [ar, setAr] = useState(navigator.language.startsWith('ar'));
-  return <main className="min-h-screen bg-[#FAF4ED] p-3 sm:p-8"><div className="max-w-5xl mx-auto"><header className="flex justify-between items-center mb-5"><a href="/" className="font-bold text-2xl text-[#0F2233]">Wasla Travel</a><button type="button" className="underline" onClick={() => setAr(!ar)}>{ar ? 'English' : 'العربية'}</button></header><ConversationPanel bookingId={bookingId} ar={ar} /><p className="text-xs text-slate-500 mt-5">{ar ? 'الرابط خاص بحجزك. لا تشاركه مع الآخرين. تُحدّث المحادثة كل 15 ثانية.' : 'This link is private to your booking. Do not share it. Messages refresh every 15 seconds.'}</p></div></main>;
+  return <main className="min-h-screen bg-[#FAF4ED] p-3 sm:p-8"><div className="max-w-5xl mx-auto"><header className="flex justify-between items-center mb-5"><a href="/" className="font-bold text-2xl text-[#0F2233]">Wasla Travel</a><button type="button" className="underline" onClick={() => setAr(!ar)}>{ar ? 'English' : 'العربية'}</button></header><ConversationPanel bookingId={bookingId} ar={ar} />{RELEASE_FEATURES.websiteMessages && <p className="text-xs text-slate-500 mt-5">{ar ? 'الرابط خاص بحجزك. لا تشاركه مع الآخرين. تُحدّث المحادثة كل 15 ثانية.' : 'This link is private to your booking. Do not share it. Messages refresh every 15 seconds.'}</p>}</div></main>;
 }
