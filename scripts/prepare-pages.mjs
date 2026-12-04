@@ -14,5 +14,14 @@ await mkdir(destination, { recursive: true });
 await cp(source, destination, { recursive: true });
 // Pages has a built-in SPA fallback when no top-level 404.html is present.
 // API paths are owned by the separate Worker Routes, never a Pages rewrite.
-await writeFile(path.join(destination, '_headers'), '/api\n  Cache-Control: no-store\n/api/*\n  Cache-Control: no-store\n');
+const headersPath = path.join(destination, '_headers');
+let existingHeaders = '';
+try {
+  existingHeaders = await readFile(headersPath, 'utf8');
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+const apiHeaders = '/api\n  Cache-Control: no-store\n/api/*\n  Cache-Control: no-store';
+const combinedHeaders = [existingHeaders.trim(), apiHeaders].filter(Boolean).join('\n\n');
+await writeFile(headersPath, `${combinedHeaders}\n`);
 console.log('Prepared isolated Pages static artifact. No upload or deployment was performed.');
