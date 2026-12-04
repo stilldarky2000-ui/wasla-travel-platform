@@ -42,6 +42,30 @@ test('public configuration reveals feature switches and public settings only', a
   assert.deepEqual((await (await f.request('/api/maps-config')).json()).apiKey, '');
 });
 
+test('maps configuration returns the configured browser key without exposing server secrets', async () => {
+  const f = fixture();
+  Object.assign(f.env, { GOOGLE_MAPS_PLATFORM_KEY: 'configured-staging-browser-key' });
+  const response = await f.request('/api/maps-config');
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.apiKey, 'configured-staging-browser-key');
+  assert.deepEqual(Object.keys(body).sort(), ['apiKey', 'requestId']);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(response.headers.get('X-Request-ID'), body.requestId);
+  assert.equal(JSON.stringify(body).includes(f.env.RESEND_API_KEY!), false);
+  assert.equal(JSON.stringify(body).includes(f.env.VOUCHER_LINK_SECRET), false);
+  assert.equal(f.accesses.length, 0);
+});
+
+test('maps configuration preserves the empty response when no browser key is configured', async () => {
+  const f = fixture();
+  Object.assign(f.env, { GOOGLE_MAPS_PLATFORM_KEY: '' });
+  const response = await f.request('/api/maps-config');
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).apiKey, '');
+  assert.equal(f.accesses.length, 0);
+});
+
 test('staff routes reject missing/invalid tokens and insufficient roles', async () => {
   const f = fixture();
   assert.equal((await f.request('/api/staff/session')).status, 401);

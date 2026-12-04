@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "supplier_dispatches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "supplierUid", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

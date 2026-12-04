@@ -197,9 +197,9 @@ service cloud.firestore {
         && (!('slug' in data) || (isTripText(data.slug, '(?s)^.{0,120}$')))
         && data.category.matches('sea|desert|historical|horse|city|shopping|guides|transfers')
         && data.destination.matches('Hurghada|Marsa Alam|Luxor|Cairo')
-        && data.images is list && data.images.size() <= 20
+        && data.images is list && data.images.size() <= 30
         && (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() <= 250000))
-        && (!('galleryCaptions' in data) || (data.galleryCaptions is list && data.galleryCaptions.size() <= 20))
+        && (!('galleryCaptions' in data) || (data.galleryCaptions is list && data.galleryCaptions.size() <= 30))
         && (
           data.rating is number && data.rating >= 0 && data.rating <= 5
         )

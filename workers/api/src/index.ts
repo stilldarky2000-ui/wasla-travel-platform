@@ -18,6 +18,7 @@ export interface Env {
   VOUCHER_LINK_SECRET: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  GOOGLE_MAPS_PLATFORM_KEY?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   OWNER_ALERT_EMAIL?: string;
@@ -97,7 +98,7 @@ export function createApi(dependencies: Dependencies = {}) {
           if (Object.keys(payload).length) throw new HttpError(400, 'INVALID_REQUEST');
         }
         if (request.method === 'GET' && url.pathname === '/api/health') return json({ ok: true, service: 'wasla-api' }, 200, requestId);
-        if (request.method === 'GET' && url.pathname === '/api/maps-config') return json({ apiKey: '' }, 200, requestId);
+        if (request.method === 'GET' && url.pathname === '/api/maps-config') return json({ apiKey: env.GOOGLE_MAPS_PLATFORM_KEY || '' }, 200, requestId);
         if (request.method === 'GET' && url.pathname === '/api/config') return json({
           features: { ai: false, ads: false, voice: false, maps: false, websiteMessages: false },
           turnstileSiteKey: env.TURNSTILE_SITE_KEY || '',

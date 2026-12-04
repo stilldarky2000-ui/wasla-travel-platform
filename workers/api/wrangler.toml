@@ -22,6 +22,7 @@ TURNSTILE_SITE_KEY = "0x4AAAAAAGfDvJXL3rNiM5MM"
 RESEND_FROM_EMAIL = "booking@waslatravel.com"
 OWNER_ALERT_EMAIL = "waslatravel@gmail.com"
 
+# GOOGLE_MAPS_PLATFORM_KEY is an optional browser key; configure hostname/API restrictions before enabling Maps.
 # Secrets: FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, VOUCHER_LINK_SECRET,
 # TURNSTILE_SECRET_KEY, RESEND_API_KEY. Public settings are not credentials.
 [[ratelimits]]

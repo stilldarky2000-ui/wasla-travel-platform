@@ -203,27 +203,38 @@ export function createFirebaseServices(env: FirebaseEnv, options: FirebaseOption
     if (oauthToken && now() < oauthExpiresAt) return oauthToken;
     if (oauthPending) return oauthPending;
     oauthPending = (async () => {
+      let stage = 'client_email';
+      let providerStatus: number | undefined;
+      let providerCode: string | undefined;
       try {
         const email = env.FIREBASE_CLIENT_EMAIL || '';
         const pem = (env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
-        if (!/^[^\s@]+@[^\s@]+\.gserviceaccount\.com$/.test(email)
-          || pem.length > 20000 || !/^-----BEGIN PRIVATE KEY-----\s+[A-Za-z0-9+/=\s]+\s+-----END PRIVATE KEY-----$/.test(pem)) {
-          throw new Error('Missing credentials');
-        }
+        if (!/^[^\s@]+@[^\s@]+\.gserviceaccount\.com$/.test(email)) throw new Error('Missing credentials');
+        stage = 'private_key_format';
+        if (pem.length > 20000 || !/^-----BEGIN PRIVATE KEY-----\s+[A-Za-z0-9+/=\s]+\s+-----END PRIVATE KEY-----$/.test(pem)) throw new Error('Missing credentials');
+        stage = 'private_key_import';
         const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '');
         const binary = Uint8Array.from(atob(body), character => character.charCodeAt(0));
         const key = await crypto.subtle.importKey('pkcs8', binary, RSA, false, ['sign']);
+        stage = 'jwt_sign';
         const seconds = Math.floor(now() / 1000);
         const unsigned = `${encodeJson({ alg: 'RS256', typ: 'JWT' })}.${encodeJson({
           iss: email, scope: DATASTORE_SCOPE, aud: TOKEN_URL, iat: seconds, exp: seconds + 3600,
         })}`;
         const signature = new Uint8Array(await crypto.subtle.sign(RSA, key, textEncoder.encode(unsigned)));
+        stage = 'oauth_exchange';
         const response = await request(TOKEN_URL, {
           method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, redirect: 'error',
           body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${encodeBase64Url(signature)}` }).toString(),
           signal: AbortSignal.timeout(10000),
         });
-        if (!response.ok) throw new Error('Token exchange failed');
+        providerStatus = response.status;
+        if (!response.ok) {
+          const error: unknown = await response.json().catch(() => null);
+          if (record(error) && ['invalid_grant', 'invalid_client', 'invalid_request', 'unauthorized_client'].includes(String(error.error))) providerCode = String(error.error);
+          throw new Error('Token exchange failed');
+        }
+        stage = 'oauth_response';
         const data: unknown = await response.json();
         if (!record(data) || typeof data.access_token !== 'string' || !data.access_token || data.access_token.length > 16384
           || typeof data.token_type !== 'string' || data.token_type.toLowerCase() !== 'bearer'
@@ -231,7 +242,10 @@ export function createFirebaseServices(env: FirebaseEnv, options: FirebaseOption
         oauthToken = data.access_token;
         oauthExpiresAt = now() + Math.max(0, data.expires_in - 60) * 1000;
         return oauthToken;
-      } catch { throw new FirebaseServiceError('Firestore service identity unavailable'); }
+      } catch {
+        console.error(JSON.stringify({ event: 'wasla_firebase_identity_failure', stage, providerStatus, providerCode }));
+        throw new FirebaseServiceError('Firestore service identity unavailable');
+      }
     })();
     try { return await oauthPending; } finally { oauthPending = undefined; }
   }
@@ -258,7 +272,10 @@ export function createFirebaseServices(env: FirebaseEnv, options: FirebaseOption
     const suffix = path.startsWith('/') ? path : '/' + path;
     const response = await firestoreRequest(suffix);
     if (response.status === 404) return null;
-    if (!response.ok) throw new FirebaseServiceError('Firestore document unavailable');
+    if (!response.ok) {
+      console.error(JSON.stringify({ event: 'wasla_firestore_read_failure', status: response.status }));
+      throw new FirebaseServiceError('Firestore document unavailable');
+    }
     try {
       const data: unknown = await response.json();
       if (!record(data) || (data.fields !== undefined && !record(data.fields))) throw new Error('Invalid document');
