@@ -13,12 +13,12 @@ routes = [
 [vars]
 ENVIRONMENT = "staging"
 APP_URL = "https://staging.waslatravel.com"
-FIREBASE_PROJECT_ID = "platinum-rarity-67k72"
-FIRESTORE_DATABASE_ID = "ai-studio-waslatravelhurgh-3fa1bc37-c47f-4aef-af93-bd53d7bb71d1"
+FIREBASE_PROJECT_ID = "wasla-staging"
+FIRESTORE_DATABASE_ID = "(default)"
 BOOTSTRAPPED_OWNER_EMAIL = "stilldarky2000@gmail.com"
 TURNSTILE_SITE_KEY = "0x4AAAAAAGfDvJXL3rNiM5MM"
-# Set RESEND_FROM_EMAIL and OWNER_ALERT_EMAIL in Worker Variables after approval.
-# A verified sender address and actual operations recipient are still required.
+RESEND_FROM_EMAIL = "booking@waslatravel.com"
+OWNER_ALERT_EMAIL = "waslatravel@gmail.com"
 
 # Secrets: FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, VOUCHER_LINK_SECRET,
 # TURNSTILE_SECRET_KEY, RESEND_API_KEY. Public settings are not credentials.

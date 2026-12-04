@@ -6,11 +6,11 @@ import { loadFirebaseConfig } from '../src/lib/firebaseConfig.ts';
 import { createFirebaseServices } from '../workers/api/src/firebase.ts';
 import { createBookingService } from '../workers/api/src/bookings.ts';
 
-const database = 'ai-studio-waslatravelhurgh-3fa1bc37-c47f-4aef-af93-bd53d7bb71d1';
-test('staging build, Worker and rules deployment target the approved named database', () => {
+const database = '(default)';
+test('staging build, Worker and rules deployment target the approved default database', () => {
   const env = loadEnv('staging', process.cwd(), 'VITE_');
   const config = loadFirebaseConfig(env);
-  assert.equal(config.projectId, 'platinum-rarity-67k72');
+  assert.equal(config.projectId, 'wasla-staging');
   assert.equal(config.firestoreDatabaseId, database);
   assert.equal(env.VITE_TURNSTILE_SITE_KEY, '0x4AAAAAAGfDvJXL3rNiM5MM');
   const worker = readFileSync('workers/api/wrangler.toml', 'utf8');
