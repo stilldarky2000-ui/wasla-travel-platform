@@ -1,5 +1,7 @@
 name = "wasla-api-staging"
-main = "src/index.ts"
+# Deploy the browser-compatible bundle produced by npm run build:worker.
+# This keeps Wrangler from traversing outside the Worker source tree while bundling.
+main = "dist/worker.js"
 compatibility_date = "2026-12-03"
 workers_dev = false
 preview_urls = false
