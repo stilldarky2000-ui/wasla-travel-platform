@@ -3,6 +3,7 @@ name = "wasla-api-staging"
 # This keeps Wrangler from traversing outside the Worker source tree while bundling.
 main = "dist/worker.js"
 compatibility_date = "2026-12-03"
+compatibility_flags = ["fetch_redirect_error"]
 workers_dev = false
 preview_urls = false
 
