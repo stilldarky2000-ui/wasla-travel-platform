@@ -1,6 +1,7 @@
 import { createFirebaseServices } from './firebase';
 import { guestVoucher, privateRateKey, validBookingId, validVoucherToken, voucherToken } from './security';
 import { BookingError, createBookingService } from './bookings';
+import { dispatchBookingEmails } from './notifications';
 
 export interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -129,11 +130,18 @@ export function createApi(dependencies: Dependencies = {}) {
             FIRESTORE_DATABASE_ID: env.FIRESTORE_DATABASE_ID,
             VOUCHER_LINK_SECRET: env.VOUCHER_LINK_SECRET,
             TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY,
+            RESEND_API_KEY: env.RESEND_API_KEY,
+            RESEND_FROM_EMAIL: env.RESEND_FROM_EMAIL,
+            OWNER_ALERT_EMAIL: env.OWNER_ALERT_EMAIL,
           }, firebase, { fetch: dependencies.fetch });
           const result = await service.submit(payload, {
             staff: isStaff,
             remoteIp: request.headers.get('CF-Connecting-IP') || undefined,
           });
+          if (!result.replayed) {
+            try { await dispatchBookingEmails(env, firebase, result.booking, result.voucherToken, { fetch: dependencies.fetch }); }
+            catch { console.error(JSON.stringify({ event: 'wasla_email_status_pending', requestId, code: 'EMAIL_DISPATCH_FAILED' })); }
+          }
           return json(result, result.replayed ? 200 : 201, requestId);
         }
         if (request.method === 'GET' && url.pathname === '/api/staff/session') {

@@ -2511,6 +2511,10 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                           <div className="font-bold text-[#0F2233] line-clamp-1">
                             {log.subject}
                           </div>
+                          <p role={log.manualFollowUp ? 'alert' : undefined} className={log.manualFollowUp ? 'font-bold text-red-700' : 'text-[#334155]'}>
+                            {log.status}{log.manualFollowUp ? (isAr ? ' — محتاج متابعة يدوية؛ الحجز محفوظ' : ' — Manual follow-up required; booking saved') : ''}
+                            {log.errorCode ? ` (${log.errorCode})` : ''}
+                          </p>
                           {log.body && (
                             <p className="text-[11.5px] font-medium text-[#334155] line-clamp-2 leading-relaxed">
                               {log.body}

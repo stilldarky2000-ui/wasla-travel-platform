@@ -1,0 +1,8 @@
+name = "wasla-web-staging"
+pages_build_output_dir = "./public"
+compatibility_date = "2026-12-03"
+
+# Local preparation only: build with npm run build:pages:staging.
+# This directory receives only static build files; no root Firebase functions.
+# Proposed custom domain: staging.waslatravel.com (not yet approved or attached).
+# API routes belong to workers/api/wrangler.toml and precede the Pages origin.

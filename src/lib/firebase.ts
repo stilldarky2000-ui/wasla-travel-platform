@@ -7,7 +7,9 @@ import {
   getFirestore,
   initializeFirestore,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { loadFirebaseConfig } from './firebaseConfig';
+
+const firebaseConfig = loadFirebaseConfig(import.meta.env);
 
 const app = initializeApp(firebaseConfig);
 try {

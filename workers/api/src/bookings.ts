@@ -1,13 +1,14 @@
 import { decodeFirestoreFields } from './firebase';
 import { voucherToken } from './security';
+import { pendingEmailLogs, type NotificationEnv } from './notifications';
 import { BookingError, cairoToday, english, isData, isTransferZone, quoteBooking, validDate, type PriceSelection } from './pricing';
 export { BookingError } from './pricing';
 
 type Data = Record<string, unknown>;
-export interface BookingEnv {
+export interface BookingEnv extends NotificationEnv {
   APP_URL: string;
   FIREBASE_PROJECT_ID: string;
-  FIRESTORE_DATABASE_ID?: string;
+  FIRESTORE_DATABASE_ID: string;
   VOUCHER_LINK_SECRET: string;
   TURNSTILE_SECRET_KEY?: string;
 }
@@ -109,7 +110,8 @@ export function createBookingService(env: BookingEnv, firebase: BookingFirebase,
   const request = dependencies.fetch || globalThis.fetch.bind(globalThis);
   const now = dependencies.now || Date.now;
   const newId = dependencies.newBookingId || randomBookingId;
-  const root = `projects/${env.FIREBASE_PROJECT_ID}/databases/${env.FIRESTORE_DATABASE_ID || '(default)'}/documents`;
+  if (!env.FIREBASE_PROJECT_ID || !env.FIRESTORE_DATABASE_ID) throw new BookingError(503, 'SERVICE_UNAVAILABLE');
+  const root = `projects/${env.FIREBASE_PROJECT_ID}/databases/${env.FIRESTORE_DATABASE_ID}/documents`;
 
   async function checkTurnstile(input: BookingInput, remoteIp?: string): Promise<void> {
     if (!env.TURNSTILE_SECRET_KEY) throw new BookingError(503, 'CAPTCHA_UNAVAILABLE');
@@ -194,7 +196,8 @@ export function createBookingService(env: BookingEnv, firebase: BookingFirebase,
           update: { name: root + '/' + path, fields: encodeFields(data) }, currentDocument: { exists: false },
           updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }, { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
         });
-        const writes = [create('bookings/' + id, booking), create('booking_receipts/' + id, receipt), create(mappingPath, { bookingId: id, payloadHash })];
+        const writes = [create('bookings/' + id, booking), create('booking_receipts/' + id, receipt), create(mappingPath, { bookingId: id, payloadHash }),
+          ...pendingEmailLogs(id, booking, env).map(log => create('email_logs/' + log.id, log))];
         // tripEndAt is a date boundary, not the creation timestamp.
         writes[1].update.fields.tripEndAt = { timestampValue: input.date + 'T23:59:59.000Z' };
         let response: Response;

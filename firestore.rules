@@ -789,8 +789,8 @@ service cloud.firestore {
     match /email_logs/{logId} {
       allow get: if isValidId(logId) && (isBootstrappedOwner() || isOperations());
       allow list: if isBootstrappedOwner() || isOperations();
-      allow create: if isValidId(logId) && isValidEmailLog(request.resource.data);
-      allow delete: if isValidId(logId) && isAdmin();
+      // Only the authorized Worker service identity (IAM) writes audit results.
+      allow create, update, delete: if false;
     }
 
     // Server-only idempotency mappings; no browser read or write capability.

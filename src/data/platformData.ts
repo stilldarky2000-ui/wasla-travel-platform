@@ -231,7 +231,9 @@ export interface PlatformEmailLog {
   direction?: 'inbound' | 'outbound';
   type: 'Booking Confirmation' | 'Payment Link' | 'Supplier Dispatch' | 'Newsletter';
   sentAt: string;
-  status: 'Delivered' | 'Received';
+  status: 'Pending' | 'Sent' | 'Failed' | 'Delivered' | 'Received';
+  manualFollowUp?: boolean;
+  errorCode?: string;
 }
 
 export interface TripReviewRecord {

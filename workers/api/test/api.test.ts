@@ -165,9 +165,9 @@ function bookingRouteFixture(options: { role?: string; turnstileSecret?: string;
         })));
       }
       assert.equal(suffix, ':commit');
-      const writes = body.writes as { update: { name: string; fields: Record<string, unknown> }; updateTransforms: { fieldPath: string }[] }[];
+      const writes = body.writes as { update: { name: string; fields: Record<string, unknown> }; updateTransforms: { fieldPath: string }[]; updateMask?: unknown }[];
       const paths = writes.map(write => write.update.name.split('/documents/')[1]);
-      if (paths.some(path => docs.has(path))) return Response.json({}, { status: 409 });
+      if (!writes[0].updateMask && paths.some(path => docs.has(path))) return Response.json({}, { status: 409 });
       for (const write of writes) {
         const path = write.update.name.split('/documents/')[1];
         const fields = decodeFirestoreFields(write.update.fields);
@@ -212,8 +212,8 @@ test('public booking route verifies Turnstile, writes through the Worker and ret
   assert.equal(result.booking.guideLanguage, 'English');
   assert.equal(result.replayed, false);
   assert.equal(result.voucherToken.length, 64);
-  assert.equal(f.commits.length, 1);
-  assert.equal(f.commits[0].length, 3);
+  assert.equal(f.commits.length, 2);
+  assert.equal(f.commits[0].length, 5);
   assert.equal(f.captchaCalls.length, 1);
   assert.equal(new URLSearchParams(String(f.captchaCalls[0].body)).get('remoteip'), '192.0.2.10');
   assert.equal(f.docs.get('bookings/' + result.booking.id)?.status, 'Pending');
@@ -246,5 +246,5 @@ test('only verified owner or operations staff can bypass the public challenge', 
   const staffResponse = await owner.request(owner.input({ turnstileToken: '' }), { Authorization: 'Bearer verified-staff' }, owner.env.APP_URL);
   assert.equal(staffResponse.status, 201);
   assert.equal(owner.captchaCalls.length, 0);
-  assert.equal(owner.commits.length, 1);
+  assert.equal(owner.commits.length, 2);
 });

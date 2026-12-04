@@ -1050,7 +1050,6 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
           existingSuppliers,
           existingChats,
           existingComplaints,
-          existingLogs,
           existingReviews,
         ] = await Promise.all([
           getDoc(doc(db, 'admins', ownerUid)).catch(() => null),
@@ -1060,7 +1059,6 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
           getDocs(query(collection(db, 'suppliers'), limit(1))).catch(() => null),
           getDocs(query(collection(db, 'chats'), limit(1))).catch(() => null),
           getDocs(query(collection(db, 'complaints'), limit(1))).catch(() => null),
-          getDocs(query(collection(db, 'email_logs'), limit(1))).catch(() => null),
           getDocs(query(collection(db, 'trip_reviews'), limit(1))).catch(() => null),
         ]);
 
@@ -1144,19 +1142,6 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
               });
             } catch (err) {
               console.warn(`Seed complaint ${cmp.id} skipped:`, err);
-            }
-          }
-        }
-
-        if (existingLogs?.empty) {
-          for (const log of INITIAL_EMAIL_LOGS) {
-            try {
-              await setDoc(doc(db, 'email_logs', log.id), {
-                ...stripUndefined({ ...log }),
-                createdAt: serverTimestamp(),
-              });
-            } catch (err) {
-              console.warn(`Seed email_log ${log.id} skipped:`, err);
             }
           }
         }
@@ -1348,7 +1333,7 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
         onSnapshot(
           collection(db, 'email_logs'),
           (snap) => {
-            if (!snap.empty) setEmailLogs(snap.docs.map((d) => d.data() as PlatformEmailLog));
+            setEmailLogs(snap.docs.map((d) => d.data() as PlatformEmailLog));
           },
           (err) => console.warn('Email logs listener warning:', err)
         )
@@ -1945,29 +1930,8 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
         direction?: 'inbound' | 'outbound';
       }
     ) => {
-      const logId = sanitizeDocId(`em-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`, 'em');
-      const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const entry: PlatformEmailLog = {
-        id: logId,
-        to: truncateText(to, 160, SITE_CONFIG.email),
-        from: truncateText(extra?.from || SITE_CONFIG.email, 160, SITE_CONFIG.email),
-        subject: truncateText(subject, 240, 'Wasla Travel Notification'),
-        ...(extra?.body ? { body: truncateText(extra.body, 4000, '') } : {}),
-        ...(extra?.bookingRef ? { bookingRef: truncateText(extra.bookingRef, 40, '') } : {}),
-        direction: extra?.direction || 'outbound',
-        type,
-        sentAt: `Today · ${nowLabel}`,
-        status: extra?.direction === 'inbound' ? 'Received' : 'Delivered',
-      };
-      setEmailLogs((prev) => [entry, ...prev]);
-      try {
-        await setDoc(doc(db, 'email_logs', logId), {
-          ...entry,
-          createdAt: serverTimestamp(),
-        });
-      } catch {
-        // Non-blocking audit log error should not abort booking flow
-      }
+      // Opening a mailto draft cannot prove sending. Audit logs are Worker-only.
+      void to; void subject; void type; void extra;
     },
     []
   );

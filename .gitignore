@@ -6,9 +6,12 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.staging
+!.env.production.example
 
 /functions/lib/
 .dev.vars
 .dev.vars.*
 .wrangler/
 artifacts/
+/work/

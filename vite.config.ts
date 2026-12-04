@@ -3,9 +3,14 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+import {loadFirebaseConfig} from './src/lib/firebaseConfig.ts';
 
-export default defineConfig(({mode}) => {
+export default defineConfig(({mode, command}) => {
   const env = loadEnv(mode, '.', '');
+  if (command === 'build') {
+    loadFirebaseConfig({ ...env, ...process.env });
+    if (!env.VITE_TURNSTILE_SITE_KEY && !process.env.VITE_TURNSTILE_SITE_KEY) throw new Error('Missing public build setting: VITE_TURNSTILE_SITE_KEY');
+  }
   const mapsKey =
     env.GOOGLE_MAPS_PLATFORM_KEY ||
     process.env.GOOGLE_MAPS_PLATFORM_KEY ||
@@ -34,6 +39,7 @@ export default defineConfig(({mode}) => {
         ],
         manifest: false,
         workbox: {
+          navigateFallbackDenylist: [/^\/api(?:\/|$)/],
           globPatterns: ['index.html', 'manifest.json', 'favicon.svg', 'pwa-192x192.png'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
@@ -117,5 +123,3 @@ export default defineConfig(({mode}) => {
     },
   };
 });
-
-

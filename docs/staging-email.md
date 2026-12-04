@@ -1,0 +1,11 @@
+# Staging booking email runtime
+
+The launch path is Cloudflare Pages -> same-origin Worker `/api/bookings` -> named Firestore database -> Resend. Firebase Functions, Cloud Run, Scheduler, queues and `notification_outbox` are not runtime dependencies. Retained Express/Functions code and its tests are legacy reference only. `firebase.json` has no Functions target; never run the legacy Functions deploy script.
+
+One Firestore transaction creates five documents: booking, public receipt, private idempotency mapping, and two `email_logs` records (guest and operations). Each log initially has `Pending` and `manualFollowUp: true`. After commit the Worker independently attempts both Resend messages with deterministic per-booking/audience idempotency keys. Only the guest message contains the private voucher link; its token is in the URL fragment. Neither token nor complete email body is persisted in the audit log.
+
+`Sent` means Resend accepted the request; it does not assert inbox delivery. There is no delivery webhook in this release. Failed/missing provider configuration sets `Failed`, a generic error code and manual follow-up. Network interruption, lost commit acknowledgement or failed audit update can leave `Pending`; staff must investigate those records too. Booking replay never sends again. No automatic resend or background retry is promised. Resend idempotency is an additional provider safeguard, not an unlimited exactly-once guarantee.
+
+The Operations Desk subscribes to `email_logs` and highlights Pending/Failed manual follow-up. Browser create, update and delete are denied for all roles, including the owner; owner/operations reads remain allowed. Browser mail drafts do not create fictional delivery records. Only the authorized server service identity writes in this release. Firestore IAM administrators outside the app also have administrative access, so Rules alone cannot restrict every possible IAM principal to a specific Worker.
+
+The Worker awaits the two parallel provider attempts (10 second timeout per request) and then updates logs before returning; failures do not turn a saved booking into an error. If an infrastructure interruption prevents completion, persisted Pending logs are the manual recovery path. Never add a browser fallback that writes audit status or resubmits a saved booking to resend email.

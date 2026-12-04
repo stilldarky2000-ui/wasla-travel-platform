@@ -1,0 +1,199 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dispatchBookingEmails, pendingEmailLogs, type NotificationEnv } from '../src/notifications.ts';
+import { decodeFirestoreFields } from '../src/firebase.ts';
+
+const time = Date.parse('2026-12-04T12:00:00Z');
+const booking = {
+  id: 'WT23456789', guestName: 'Local Test Guest', guestEmail: 'guest@example.invalid',
+  tripTitle: 'Island excursion', date: '2026-12-10', grossEur: 100, hotel: 'Test Hotel',
+};
+const token = 'local-test-private-voucher-token';
+const env: NotificationEnv = {
+  APP_URL: 'https://staging.example.invalid', FIREBASE_PROJECT_ID: 'demo-email-tests',
+  FIRESTORE_DATABASE_ID: 'named-email-tests', RESEND_API_KEY: 'local-mock-resend-key',
+  RESEND_FROM_EMAIL: 'Wasla Travel <booking@example.invalid>', OWNER_ALERT_EMAIL: 'operations@example.invalid',
+};
+type Call = { url: string; init: RequestInit; body: Record<string, unknown> };
+type Data = Record<string, unknown>;
+
+function fixture(options: {
+  patch?: Partial<NotificationEnv>;
+  provider?: (call: Call) => Response | Promise<Response>;
+  auditFailure?: 'network' | 'status';
+} = {}) {
+  const configuration = { ...env, ...options.patch };
+  const calls: Call[] = [];
+  const commits: Data[] = [];
+  const logs = new Map(pendingEmailLogs(booking.id, booking, configuration).map(log => [String(log.id), log]));
+  const firebase = {
+    async firestoreRequest(suffix: string, init?: RequestInit) {
+      assert.equal(suffix, ':commit');
+      assert.equal(init?.method, 'POST');
+      const body = JSON.parse(String(init?.body));
+      commits.push(body);
+      if (options.auditFailure === 'network') throw new Error('private-audit-provider-detail');
+      if (options.auditFailure === 'status') return Response.json({ error: 'private-audit-provider-detail' }, { status: 503 });
+      for (const write of body.writes) {
+        assert.ok(write.update.name.startsWith(`projects/${env.FIREBASE_PROJECT_ID}/databases/${env.FIRESTORE_DATABASE_ID}/documents/email_logs/`));
+        assert.deepEqual(write.currentDocument, { exists: true });
+        const id = write.update.name.split('/').pop();
+        assert.ok(logs.has(id));
+        logs.set(id, { ...logs.get(id), ...decodeFirestoreFields(write.update.fields) });
+      }
+      return Response.json({ writeResults: body.writes.map(() => ({ updateTime: new Date(time).toISOString() })) });
+    },
+  };
+  const request: typeof fetch = async (url, init) => {
+    const call = { url: String(url), init: init || {}, body: JSON.parse(String(init?.body)) };
+    calls.push(call);
+    return options.provider ? options.provider(call) : Response.json({ id: 'accepted-' + calls.length });
+  };
+  return {
+    calls, commits, logs,
+    run: () => dispatchBookingEmails(configuration, firebase, booking, token, { fetch: request, now: () => time }),
+  };
+}
+
+const audience = (call: Call) => new Headers(call.init.headers).get('Idempotency-Key')?.split('-').pop();
+
+test('booking reserves two Pending email logs with manual follow-up before attempting delivery', () => {
+  const logs = pendingEmailLogs(booking.id, booking, env);
+  assert.deepEqual(logs.map(log => log.id), [`${booking.id}-guest`, `${booking.id}-operations`]);
+  for (const log of logs) {
+    assert.equal(log.status, 'Pending');
+    assert.equal(log.manualFollowUp, true);
+    assert.equal(log.bookingRef, booking.id);
+    assert.equal(log.direction, 'outbound');
+    assert.equal(log.sentAt, '');
+  }
+  assert.equal(logs[0].to, booking.guestEmail);
+  assert.equal(logs[1].to, env.OWNER_ALERT_EMAIL);
+  assert.equal(JSON.stringify(logs).includes(token), false);
+});
+
+test('Resend receives independent idempotent guest and operations messages and accepted status is Sent', async () => {
+  const f = fixture();
+  await assert.doesNotReject(f.run());
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.commits.length, 1);
+  assert.deepEqual(new Set(f.calls.map(audience)), new Set(['guest', 'operations']));
+  for (const call of f.calls) {
+    assert.equal(call.url, 'https://api.resend.com/emails');
+    assert.equal(call.init.method, 'POST');
+    const headers = new Headers(call.init.headers);
+    assert.equal(headers.get('Authorization'), `Bearer ${env.RESEND_API_KEY}`);
+    assert.equal(headers.get('Idempotency-Key'), `${booking.id}-${audience(call)}`);
+    assert.equal(call.body.from, env.RESEND_FROM_EMAIL);
+    assert.equal(typeof call.body.text, 'string');
+    const log = f.logs.get(`${booking.id}-${audience(call)}`)!;
+    assert.equal(log.status, 'Sent');
+    assert.equal(log.manualFollowUp, false);
+    assert.equal(log.sentAt, new Date(time).toISOString());
+    assert.match(String(log.providerMessageId), /^accepted-/);
+    assert.equal(log.errorCode, '');
+  }
+  const guest = f.calls.find(call => audience(call) === 'guest')!;
+  const operations = f.calls.find(call => audience(call) === 'operations')!;
+  assert.deepEqual(guest.body.to, [booking.guestEmail]);
+  assert.deepEqual(operations.body.to, [env.OWNER_ALERT_EMAIL]);
+  const privateLink = String(guest.body.text).match(/https:\/\/[^\s]+#voucherToken=[^\s]+/)?.[0];
+  assert.ok(privateLink, 'Guest message must include a private voucher URL');
+  const url = new URL(privateLink);
+  assert.equal(url.origin, env.APP_URL);
+  assert.equal(url.pathname, '/');
+  assert.equal(url.searchParams.get('track'), booking.id);
+  assert.equal(url.searchParams.has('voucherToken'), false);
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get('voucherToken'), token);
+  assert.equal(String(operations.body.text).includes(token), false);
+  assert.equal(JSON.stringify([...f.logs.values()]).includes(token), false);
+});
+
+test('a rejected guest send retains its failure for follow-up while the operations email succeeds', async () => {
+  const providerBody = 'private-provider-body-with-sensitive-details';
+  const f = fixture({ provider: call => audience(call) === 'guest'
+    ? Response.json({ message: providerBody }, { status: 429 })
+    : Response.json({ id: 'operations-accepted' }) });
+  await assert.doesNotReject(f.run());
+  assert.equal(f.calls.length, 2);
+  const guest = f.logs.get(`${booking.id}-guest`)!;
+  assert.equal(guest.status, 'Failed');
+  assert.equal(guest.manualFollowUp, true);
+  assert.equal(guest.providerMessageId, '');
+  assert.equal(guest.errorCode, 'EMAIL_PROVIDER_UNAVAILABLE');
+  assert.equal(f.logs.get(`${booking.id}-operations`)?.status, 'Sent');
+  assert.equal(JSON.stringify(f.commits).includes(providerBody), false);
+  assert.equal(JSON.stringify(f.commits).includes(env.RESEND_API_KEY!), false);
+});
+
+test('operations network failure does not undo a successful guest email or reject the saved booking', async () => {
+  const f = fixture({ provider: call => {
+    if (audience(call) === 'operations') throw new Error('private-network-failure');
+    return Response.json({ id: 'guest-accepted' });
+  } });
+  await assert.doesNotReject(f.run());
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.logs.get(`${booking.id}-guest`)?.status, 'Sent');
+  const operations = f.logs.get(`${booking.id}-operations`)!;
+  assert.equal(operations.status, 'Failed');
+  assert.equal(operations.manualFollowUp, true);
+  assert.equal(JSON.stringify(f.commits).includes('private-network-failure'), false);
+});
+
+test('missing Resend credentials records two actionable failures without attempting a network request', async () => {
+  const f = fixture({ patch: { RESEND_API_KEY: undefined } });
+  await assert.doesNotReject(f.run());
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.commits.length, 1);
+  for (const log of f.logs.values()) {
+    assert.equal(log.status, 'Failed');
+    assert.equal(log.errorCode, 'EMAIL_NOT_CONFIGURED');
+    assert.equal(log.manualFollowUp, true);
+  }
+});
+
+test('missing operations recipient still permits guest notification and records the operations failure', async () => {
+  const f = fixture({ patch: { OWNER_ALERT_EMAIL: undefined } });
+  await assert.doesNotReject(f.run());
+  assert.equal(f.calls.length, 1);
+  assert.equal(audience(f.calls[0]), 'guest');
+  assert.equal(f.logs.get(`${booking.id}-guest`)?.status, 'Sent');
+  assert.equal(f.logs.get(`${booking.id}-operations`)?.status, 'Failed');
+  assert.equal(f.logs.get(`${booking.id}-operations`)?.errorCode, 'EMAIL_NOT_CONFIGURED');
+  assert.equal(f.logs.get(`${booking.id}-operations`)?.manualFollowUp, true);
+});
+
+test('an invalid provider acceptance response is not recorded as a sent message', async () => {
+  const f = fixture({ provider: call => audience(call) === 'guest'
+    ? Response.json({ unexpected: 'private-provider-success-detail' })
+    : Response.json({ id: 'operations-accepted' }) });
+  await assert.doesNotReject(f.run());
+  assert.equal(f.logs.get(`${booking.id}-guest`)?.status, 'Failed');
+  assert.equal(f.logs.get(`${booking.id}-guest`)?.manualFollowUp, true);
+  assert.equal(f.logs.get(`${booking.id}-operations`)?.status, 'Sent');
+  assert.equal(JSON.stringify(f.commits).includes('private-provider-success-detail'), false);
+});
+
+for (const auditFailure of ['network', 'status'] as const) {
+  test(`email audit ${auditFailure} failure leaves Pending follow-up and emits only a safe diagnostic`, async () => {
+    const f = fixture({ auditFailure });
+    const diagnostics: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args) => { diagnostics.push(args); };
+    try { await assert.doesNotReject(f.run()); }
+    finally { console.error = original; }
+    assert.equal(f.calls.length, 2);
+    for (const log of f.logs.values()) {
+      assert.equal(log.status, 'Pending');
+      assert.equal(log.manualFollowUp, true);
+    }
+    assert.equal(diagnostics.length, 1);
+    assert.deepEqual(JSON.parse(String(diagnostics[0][0])), {
+      event: 'wasla_email_status_pending', code: 'EMAIL_AUDIT_UPDATE_FAILED',
+    });
+    const printed = JSON.stringify(diagnostics);
+    for (const privateValue of [token, env.RESEND_API_KEY!, booking.guestEmail, 'private-audit-provider-detail']) {
+      assert.equal(printed.includes(privateValue), false);
+    }
+  });
+}

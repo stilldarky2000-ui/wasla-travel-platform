@@ -54,6 +54,7 @@ export function TurnstileChallenge({ onTokenChange, resetKey, language = 'en' }:
       if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw new Error();
       const config = await response.json() as { turnstileSiteKey?: unknown };
       const sitekey = config.turnstileSiteKey;
+      if (!import.meta.env.VITE_TURNSTILE_SITE_KEY || sitekey !== import.meta.env.VITE_TURNSTILE_SITE_KEY) throw new Error('VERIFICATION_CONFIGURATION_MISMATCH');
       if (typeof sitekey !== 'string' || !/^[A-Za-z0-9_-]{10,100}$/.test(sitekey) || /^[123]x0{15,}(?:AA|AB|BB|FF)$/i.test(sitekey)) throw new Error();
       api = await loadTurnstile();
       if (!active || !container.current) return;

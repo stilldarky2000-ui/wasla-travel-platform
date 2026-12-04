@@ -56,7 +56,7 @@ function setup(patch: Record<string, unknown> = {}) {
 }
 const rejected = (promise: Promise<unknown>, status: number, code: string) => assert.rejects(promise, error => error instanceof BookingError && error.status === status && error.code === code);
 
-test('creates exactly three documents atomically with authoritative fields and server timestamps', async () => {
+test('creates five documents including two Pending email logs atomically with authoritative fields and server timestamps', async () => {
   const f = setup();
   const result = await f.service.submit(input(), { staff: true });
   assert.equal(result.replayed, false);
@@ -68,7 +68,7 @@ test('creates exactly three documents atomically with authoritative fields and s
   assert.equal(result.booking.guideLanguage, 'English');
   assert.equal('supplierUid' in result.booking, false); assert.equal(result.booking.pickupTime, 'TBD');
   assert.match(result.voucherToken, /^[a-f0-9]{64}$/);
-  assert.equal(f.commits.length, 1); assert.equal(f.commits[0].length, 3);
+  assert.equal(f.commits.length, 1); assert.equal(f.commits[0].length, 5);
   const saved = f.docs.get('bookings/' + result.booking.id)!;
   assert.equal(saved.supplierUid, 'supplier-one');
   assert.equal(saved.createdAt, new Date(time).toISOString());

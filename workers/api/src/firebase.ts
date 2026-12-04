@@ -1,7 +1,7 @@
 /** Firebase identity and Firestore transport for the Worker; no browser SDK or Node APIs. */
 export interface FirebaseEnv {
   FIREBASE_PROJECT_ID: string;
-  FIRESTORE_DATABASE_ID?: string;
+  FIRESTORE_DATABASE_ID: string;
   FIREBASE_CLIENT_EMAIL?: string;
   FIREBASE_PRIVATE_KEY?: string;
 }
@@ -108,8 +108,8 @@ export function createFirebaseServices(env: FirebaseEnv, options: FirebaseOption
   const request = options.fetch || globalThis.fetch.bind(globalThis);
   const now = options.now || Date.now;
   const project = env.FIREBASE_PROJECT_ID;
-  const database = env.FIRESTORE_DATABASE_ID || '(default)';
-  if (!project || !options.bootstrapOwnerEmail) throw new FirebaseServiceError('Firebase configuration unavailable', 500);
+  const database = env.FIRESTORE_DATABASE_ID;
+  if (!project || !database || !options.bootstrapOwnerEmail) throw new FirebaseServiceError('Firebase configuration unavailable', 500);
   const bootstrapOwnerEmail = options.bootstrapOwnerEmail.toLowerCase();
   const documentBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(project)}/databases/${encodeURIComponent(database)}/documents`;
   let publicKeys = new Map<string, CryptoKey>();

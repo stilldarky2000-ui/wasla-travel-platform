@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "vite build",
+    "build": "npm run build:staging",
     "build:worker": "node scripts/build-worker.mjs",
     "check:worker": "tsc --noEmit --project workers/api/tsconfig.json",
     "test:worker": "tsx --test workers/api/test/*.test.ts",
@@ -19,7 +19,13 @@
     "test": "tsx --test tests/voucher-access.test.ts tests/notification-dispatch.test.mjs tests/conversation-access.test.ts tests/conversation-mail.test.mjs tests/conversation-api.test.ts tests/public-trip-visibility.test.ts tests/catalog-reconciliation.test.ts tests/catalog-restoration.test.ts tests/catalog-restoration-firestore.test.mjs",
     "test:conversations:emulator": "firebase emulators:exec --only firestore --project demo-wasla-outbox --config firebase.outbox-test.json \"node --import tsx --test tests/conversation-routes.test.ts\"",
     "test:public-trips:emulator": "firebase emulators:exec --only firestore --project demo-wasla-public-trips --config firebase.public-trips-test.json \"node --test tests/public-trip-booking-rules.test.mjs\"",
-    "test:catalog-restoration:emulator": "firebase emulators:exec --only firestore --project demo-wasla-catalog-restoration --config firebase.catalog-restoration-test.json \"node --import tsx --test tests/catalog-restoration-rules.test.mjs\""
+    "test:catalog-restoration:emulator": "firebase emulators:exec --only firestore --project demo-wasla-catalog-restoration --config firebase.catalog-restoration-test.json \"node --import tsx --test tests/catalog-restoration-rules.test.mjs\"",
+    "build:staging": "vite build --mode staging",
+    "build:production": "vite build --mode production",
+    "test:staging-config": "tsx --test tests/staging-config.test.ts",
+    "build:pages:staging": "npm run build:staging && node scripts/prepare-pages.mjs",
+    "test:cloudflare-config": "tsx --test tests/cloudflare-config.test.ts",
+    "test:staging:emulator": "firebase emulators:exec --only firestore --project demo-wasla-staging --config firebase.staging-test.json \"node --import tsx --test tests/staging-booking-emulator.test.ts\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

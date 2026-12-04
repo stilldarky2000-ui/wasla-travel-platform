@@ -4,15 +4,21 @@ compatibility_date = "2026-12-03"
 workers_dev = false
 preview_urls = false
 
-# No routes or account identifiers are committed. Configure the reviewed staging
-# route /api/* only after attaching its custom domain to Cloudflare Pages.
+# Prepared only. Proposed host must be approved before any cloud action.
+# Worker Routes run before the Pages origin and its SPA fallback.
+routes = [
+  { pattern = "staging.waslatravel.com/api/*", zone_name = "waslatravel.com" },
+  { pattern = "staging.waslatravel.com/api", zone_name = "waslatravel.com" }
+]
 [vars]
 ENVIRONMENT = "staging"
-APP_URL = "https://staging.example.invalid"
-FIREBASE_PROJECT_ID = "REPLACE_WITH_STAGING_PROJECT"
-FIRESTORE_DATABASE_ID = "REPLACE_WITH_STAGING_DATABASE"
-BOOTSTRAPPED_OWNER_EMAIL = "REPLACE_WITH_VERIFIED_OWNER_EMAIL"
-TURNSTILE_SITE_KEY = "REPLACE_WITH_STAGING_SITE_KEY"
+APP_URL = "https://staging.waslatravel.com"
+FIREBASE_PROJECT_ID = "platinum-rarity-67k72"
+FIRESTORE_DATABASE_ID = "ai-studio-waslatravelhurgh-3fa1bc37-c47f-4aef-af93-bd53d7bb71d1"
+BOOTSTRAPPED_OWNER_EMAIL = "stilldarky2000@gmail.com"
+TURNSTILE_SITE_KEY = "0x4AAAAAAGfDvJXL3rNiM5MM"
+# Set RESEND_FROM_EMAIL and OWNER_ALERT_EMAIL in Worker Variables after approval.
+# A verified sender address and actual operations recipient are still required.
 
 # Secrets: FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, VOUCHER_LINK_SECRET,
 # TURNSTILE_SECRET_KEY, RESEND_API_KEY. Public settings are not credentials.
