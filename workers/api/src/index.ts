@@ -174,7 +174,7 @@ export function createApi(dependencies: Dependencies = {}) {
           await staff();
           const kind = lifecycle[2].toLowerCase() as LifecycleKind;
           if (!LIFECYCLE_KINDS.includes(kind)) throw new HttpError(404, 'NOT_FOUND');
-          const result = await sendLifecycleEmail(env, firebase, kind, lifecycle[1].toUpperCase(), { fetch: dependencies.fetch });
+          const result = await sendLifecycleEmail(env, firebase, kind, lifecycle[1].toUpperCase(), { fetch: dependencies.fetch, force: url.searchParams.get('resend') === '1' });
           if (result === 'missing') throw new HttpError(404, 'NOT_FOUND');
           return json({ ok: result === 'sent' || result === 'skipped', result }, 200, requestId);
         }

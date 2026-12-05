@@ -13,9 +13,11 @@ routes = [
   { pattern = "staging.waslatravel.com/api/*", zone_name = "waslatravel.com" },
   { pattern = "staging.waslatravel.com/api", zone_name = "waslatravel.com" }
 ]
-# Daily at 06:00 UTC (08:00 Cairo in winter, 09:00 in summer): trip reminders and thank-you emails.
-[triggers]
-crons = ["0 6 * * *"]
+# GUEST EMAIL SWEEP: OFF until Ahmed has passed the staging email test (docs/staging-email-acceptance-test.md).
+# To turn it on, remove the leading "#" on the next two lines and deploy the Worker. It checks the saved bookings every
+# 10 minutes and sends any guest email that is due (confirmed, cancelled, day-before reminder, day-after thank-you).
+# [triggers]
+# crons = ["*/10 * * * *"]
 
 [vars]
 ENVIRONMENT = "staging"

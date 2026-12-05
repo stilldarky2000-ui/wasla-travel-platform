@@ -309,6 +309,8 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
   // Add / Ticket / Edit Booking Modal state
   const [modalMode, setModalMode] = useState<'ticket' | 'create' | 'edit' | null>(null);
   const [modalDraft, setModalDraft] = useState<PlatformBooking | null>(null);
+  const [guestEmailBusy, setGuestEmailBusy] = useState(false);
+  const [guestEmailNote, setGuestEmailNote] = useState('');
   const [pickupClock, setPickupClock] = useState('08:30');
   const [pickupPeriod, setPickupPeriod] = useState<'AM' | 'PM'>('AM');
   const [savingBooking, setSavingBooking] = useState(false);
@@ -4356,6 +4358,56 @@ export const OperationsDesk: React.FC<OperationsDeskProps> = ({
                           </span>
                         </button>
                       )}
+                    </div>
+                  );
+                })()}
+
+                {/* Guest email status: visible failures with a one-click retry */}
+                {(modalDraft.status === 'Confirmed' || modalDraft.status === 'Driver assigned' || modalDraft.status === 'Cancelled') && (() => {
+                  const kind = modalDraft.status === 'Cancelled' ? 'cancelled' : 'confirmed';
+                  const log = emailLogs.find((l) => l.id === `${modalDraft.id}-${kind}`);
+                  const sent = log?.status === 'Sent';
+                  const failed = log?.status === 'Failed';
+                  const label = kind === 'cancelled' ? (isAr ? 'إيميل الإلغاء' : 'Cancellation email') : (isAr ? 'إيميل التأكيد' : 'Confirmation email');
+                  const sendNow = async () => {
+                    setGuestEmailBusy(true);
+                    setGuestEmailNote('');
+                    try {
+                      const res = await authFetch(`/api/bookings/${encodeURIComponent(modalDraft.id)}/emails/${kind}${sent ? '?resend=1' : ''}`, { method: 'POST' });
+                      const body = await res.json().catch(() => ({}));
+                      setGuestEmailNote(res.ok && body.ok
+                        ? (isAr ? 'اتبعت للعميل.' : 'Sent to the guest.')
+                        : (isAr ? 'لسه ماتبعتش. اتأكد من إيميل العميل وجرب تاني أو كلمه على واتساب.' : 'Still not sent. Check the guest email address and try again, or message the guest on WhatsApp.'));
+                    } catch {
+                      setGuestEmailNote(isAr ? 'مفيش اتصال بالسيرفر. جرب تاني.' : 'Could not reach the server. Try again.');
+                    } finally {
+                      setGuestEmailBusy(false);
+                    }
+                  };
+                  return (
+                    <div
+                      role={failed ? 'alert' : 'status'}
+                      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                        sent ? 'border-[#16A34A] bg-[#F0FDF4] text-[#14532D]' : failed ? 'border-[#DC2626] bg-[#FEF2F2] text-[#7F1D1D]' : 'border-[#F59E0B] bg-[#FFFBEB] text-[#78350F]'
+                      }`}
+                    >
+                      <span className="font-semibold">
+                        {label}:{' '}
+                        {sent
+                          ? (isAr ? `اتبعت للعميل (${log?.sentAt ? new Date(log.sentAt).toLocaleString() : ''})` : `sent to the guest (${log?.sentAt ? new Date(log.sentAt).toLocaleString() : ''})`)
+                          : failed
+                          ? (isAr ? 'ماتبعتش للعميل! اضغط ابعت دلوقتي أو كلمه على واتساب.' : 'NOT sent to the guest. Press Send now, or message the guest on WhatsApp.')
+                          : (isAr ? 'في الانتظار. هتتبعت أوتوماتيك خلال دقايق، أو اضغط ابعت دلوقتي.' : 'Waiting. It sends automatically within minutes, or press Send now.')}
+                        {guestEmailNote ? ` ${guestEmailNote}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={guestEmailBusy}
+                        onClick={sendNow}
+                        className="inline-flex min-h-[34px] items-center rounded-lg bg-[#0F2233] px-3.5 text-xs font-bold text-white hover:bg-[#19354F] disabled:opacity-60 cursor-pointer"
+                      >
+                        {guestEmailBusy ? (isAr ? 'جاري الإرسال...' : 'Sending...') : sent ? (isAr ? 'ابعت تاني' : 'Send again') : (isAr ? 'ابعت دلوقتي' : 'Send now')}
+                      </button>
                     </div>
                   );
                 })()}

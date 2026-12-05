@@ -203,14 +203,14 @@ import { cairoDate, runScheduledEmails, sendLifecycleEmail } from '../src/lifecy
 import { voucherToken } from '../src/security.ts';
 
 const lifeEnv = { ...env, VOUCHER_LINK_SECRET: 'x'.repeat(40) };
-function lifeFixture(status: string, logs: Record<string, Data> = {}, fetchOk = true) {
+function lifeFixture(status: string, logs: Record<string, Data> = {}, fetchOk = true, date = '2026-12-10') {
   const sent: Call[] = [];
-  const stored: Record<string, Data> = { ['bookings/' + booking.id]: { ...booking, status, tripId: 'orange-bay-small-group', category: 'sea', pickupTime: '07:30' }, ...logs };
+  const stored: Record<string, Data> = { ['bookings/' + booking.id]: { ...booking, date, status, tripId: 'orange-bay-small-group', category: 'sea', pickupTime: '07:30' }, ...logs };
   const firebase = {
     async getDocument(path: string) { return stored[path] || null; },
     async firestoreRequest(suffix: string, init?: RequestInit) {
       if (suffix === ':commit') { for (const w of JSON.parse(String(init?.body)).writes) stored[w.update.name.split('/documents/')[1]] = decodeFirestoreFields(w.update.fields); return Response.json({}); }
-      return Response.json([{ document: { name: `x/documents/bookings/${booking.id}` } }]);
+      return Response.json([{ document: { name: `x/documents/bookings/${booking.id}`, fields: { date: { stringValue: date } } } }]);
     },
   };
   const request: typeof fetch = async (url, init) => { sent.push({ url: String(url), init: init || {}, body: JSON.parse(String(init?.body)) }); return fetchOk ? Response.json({ id: 'ok-1' }) : new Response('no', { status: 500 }); };
@@ -243,11 +243,40 @@ test('a failed send is logged for retry and not reported as sent', async () => {
   assert.equal(await sendLifecycleEmail(lifeEnv, f.firebase, 'reminder', booking.id, { fetch: f.request, now: () => time }), 'failed');
   assert.equal(f.stored[`email_logs/${booking.id}-reminder`].manualFollowUp, true);
 });
-test('daily job sends reminder and follow-up for matching dates', async () => {
-  const f = lifeFixture('Confirmed');
-  const result = await runScheduledEmails(lifeEnv, f.firebase, { fetch: f.request, now: () => time });
-  assert.deepEqual(result, { reminderSent: 1, followupSent: 1, failed: 0 });
+test('sweep sends what is due from saved bookings, once, and stays silent for past trips', async () => {
+  const f = lifeFixture('Confirmed', {}, true, '2026-12-05'); // trip tomorrow in Cairo time (clock is 2026-12-04 14:00 Cairo)
+  const early = Date.parse('2026-12-04T05:00:00Z'); // 07:00 Cairo: confirmed goes, reminder waits for 08:00
+  assert.deepEqual(await runScheduledEmails(lifeEnv, f.firebase, { fetch: f.request, now: () => early }), { confirmedSent: 1, cancelledSent: 0, reminderSent: 0, followupSent: 0, failed: 0 });
+  const later = await runScheduledEmails(lifeEnv, f.firebase, { fetch: f.request, now: () => time });
+  assert.equal(later.reminderSent, 1); assert.equal(later.confirmedSent, 0);
+  assert.equal((await runScheduledEmails(lifeEnv, f.firebase, { fetch: f.request, now: () => time })).reminderSent, 0); // second run: nothing repeats
+  assert.equal(f.sent.length, 2);
+  const old = lifeFixture('Confirmed', {}, true, '2026-11-01');
+  assert.deepEqual(await runScheduledEmails(lifeEnv, old.firebase, { fetch: old.request, now: () => time }), { confirmedSent: 0, cancelledSent: 0, reminderSent: 0, followupSent: 0, failed: 0 });
+  assert.equal(old.sent.length, 0);
   assert.equal(cairoDate(Date.parse('2026-12-04T23:30:00Z'), 0), '2026-12-05');
+});
+test('a failed confirmation alerts the owner once, retries on the next sweep, and stops auto-retrying after 5 tries', async () => {
+  const f = lifeFixture('Confirmed', {}, false);
+  const run = () => sendLifecycleEmail(lifeEnv, f.firebase, 'confirmed', booking.id, { fetch: f.request, now: () => time });
+  assert.equal(await run(), 'failed');
+  const alerts = () => f.sent.filter(c => String(c.body.subject).startsWith('Guest email NOT sent'));
+  assert.equal(alerts().length, 1);
+  assert.equal(JSON.stringify(alerts()[0].body).includes(booking.guestEmail), false);
+  for (let i = 0; i < 4; i++) assert.equal(await run(), 'failed');
+  assert.equal(alerts().length, 1); // not again on retries
+  assert.equal(f.stored[`email_logs/${booking.id}-confirmed`].attempts, '5');
+  assert.equal(await run(), 'skipped'); // auto-retry cap reached
+  // staff can still force a resend; provider key is new so Resend does not dedupe it
+  const ok = lifeFixture('Confirmed', f.stored as Record<string, Data>, true);
+  assert.equal(await sendLifecycleEmail(lifeEnv, ok.firebase, 'confirmed', booking.id, { fetch: ok.request, now: () => time, force: true }), 'sent');
+});
+test('a repeated trigger for an already sent email does nothing; staff resend sends again on purpose', async () => {
+  const f = lifeFixture('Confirmed');
+  const go = (force = false) => sendLifecycleEmail(lifeEnv, f.firebase, 'confirmed', booking.id, { fetch: f.request, now: () => time, force });
+  assert.equal(await go(), 'sent'); assert.equal(await go(), 'skipped'); assert.equal(await go(), 'skipped');
+  assert.equal(f.sent.length, 1);
+  assert.equal(await go(true), 'sent'); assert.equal(f.sent.length, 2);
 });
 test('every lifecycle email renders, escapes guest text and keeps a readable contact number', () => {
   for (const kind of ['confirmed', 'reminder', 'followup', 'cancelled'] as const) {

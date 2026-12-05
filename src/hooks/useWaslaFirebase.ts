@@ -2470,7 +2470,7 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
 
         await batch.commit();
 
-        // Guest email on the status change. Best effort: the booking is already saved, and the Worker sends each email only once per booking.
+        // Fast path only. The guest email does NOT depend on this call: the Worker's sweep reads the saved status and sends any email that is due (once per booking), and the Operations Desk shows a failed or waiting email with a Send now button.
         const emailKind = patch.status === 'Confirmed' ? 'confirmed' : patch.status === 'Cancelled' ? 'cancelled' : '';
         if (emailKind && existingBooking?.status !== patch.status) {
           void authFetch(`/api/bookings/${encodeURIComponent(id)}/emails/${emailKind}`, { method: 'POST' }).catch(() => {});
