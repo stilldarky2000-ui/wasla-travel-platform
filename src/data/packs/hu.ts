@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'Értékelés & fotó feltöltése',
   'No published reviews for this trip yet': 'Ehhez a kiránduláshoz még nincs közzétett értékelés',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'A vélemények és vendégfotók itt jelennek meg, miután az utazók befejezték a programot és jóváhagytuk őket.',
+  'I accept the Terms & Conditions': 'Elfogadom az Általános Szerződési Feltételeket',
+  'Read the terms': 'Feltételek elolvasása',
+  'Please accept the Terms & Conditions before booking.': 'Foglalás előtt kérjük, fogadja el az Általános Szerződési Feltételeket.',
 };
 export default phrases;

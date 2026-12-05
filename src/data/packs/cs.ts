@@ -333,5 +333,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'Napsat recenzi a přidat foto',
   'No published reviews for this trip yet': 'Pro tento výlet zatím nejsou žádné recenze',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'Recenze a fotky se zobrazí po skončení výletu a schválení.',
+  'I accept the Terms & Conditions': 'Souhlasím se Všeobecnými podmínkami',
+  'Read the terms': 'Přečíst podmínky',
+  'Please accept the Terms & Conditions before booking.': 'Před rezervací prosím přijměte Všeobecné podmínky.',
 };
 export default phrases;

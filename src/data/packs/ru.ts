@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'Оставить отзыв и фото',
   'No published reviews for this trip yet': 'Для этой экскурсии пока нет опубликованных отзывов',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'Отзывы и фото гостей появляются здесь после завершения поездки и проверки.',
+  'I accept the Terms & Conditions': 'Я принимаю Условия использования',
+  'Read the terms': 'Прочитать условия',
+  'Please accept the Terms & Conditions before booking.': 'Перед бронированием примите Условия использования.',
 };
 export default phrases;

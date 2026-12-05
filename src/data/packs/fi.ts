@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'Jätä arvostelu & kuva',
   'No published reviews for this trip yet': 'Tälle retkelle ei ole vielä julkaistuja arvioita',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'Arviot ja kuvat ilmestyvät tähän, kun matkailijat ovat päättäneet retken ja arvio on hyväksytty.',
+  'I accept the Terms & Conditions': 'Hyväksyn käyttöehdot',
+  'Read the terms': 'Lue ehdot',
+  'Please accept the Terms & Conditions before booking.': 'Hyväksy käyttöehdot ennen varaamista.',
 };
 export default phrases;

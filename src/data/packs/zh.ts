@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': '发布游后评价与照片',
   'No published reviews for this trip yet': '该行程暂无已发布的评价',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': '旅客结束行程并经审核后，真实评价与实拍照片将显示在这里。',
+  'I accept the Terms & Conditions': '我接受条款和条件',
+  'Read the terms': '阅读条款',
+  'Please accept the Terms & Conditions before booking.': '预订前请先接受条款和条件。',
 };
 export default phrases;

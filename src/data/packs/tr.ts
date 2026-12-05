@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'Yorum & fotoğraf ekle',
   'No published reviews for this trip yet': 'Bu tur için henüz yayınlanmış yorum yok',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'Yorumlar ve misafir fotoğrafları, gezginler turu tamamlayıp yönetici onayladıktan sonra burada görünür.',
+  'I accept the Terms & Conditions': 'Şartlar ve Koşulları kabul ediyorum',
+  'Read the terms': 'Şartları oku',
+  'Please accept the Terms & Conditions before booking.': 'Rezervasyon yapmadan önce lütfen Şartlar ve Koşulları kabul edin.',
 };
 export default phrases;

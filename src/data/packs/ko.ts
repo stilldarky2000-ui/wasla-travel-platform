@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': '투어 후기 & 사진 남기기',
   'No published reviews for this trip yet': '이 투어에 등록된 후기가 아직 없습니다',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': '여행자가 투어를 완료하고 관리자 승인이 끝나면 후기와 사진이 이곳에 표시됩니다.',
+  'I accept the Terms & Conditions': '이용약관에 동의합니다',
+  'Read the terms': '약관 읽기',
+  'Please accept the Terms & Conditions before booking.': '예약하기 전에 이용약관에 동의해 주세요.',
 };
 export default phrases;

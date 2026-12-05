@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'Legg igjen omtale og bilde',
   'No published reviews for this trip yet': 'Ingen publiserte omtaler for denne turen ennå',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'Omtaler og gjestebilder vises her når gjester har fullført turen og omtalen er godkjent.',
+  'I accept the Terms & Conditions': 'Jeg godtar vilkårene',
+  'Read the terms': 'Les vilkårene',
+  'Please accept the Terms & Conditions before booking.': 'Godta vilkårene før du booker.',
 };
 export default phrases;

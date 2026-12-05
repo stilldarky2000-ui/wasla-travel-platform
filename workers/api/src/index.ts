@@ -1,4 +1,5 @@
 import { createFirebaseServices } from './firebase';
+import { runImageRetention } from './imageRetention';
 import { LIFECYCLE_KINDS, runScheduledEmails, sendLifecycleEmail } from './lifecycleEmails';
 import type { LifecycleKind } from './emailTemplate';
 import { guestVoucher, privateRateKey, validBookingId, validVoucherToken, voucherToken } from './security';
@@ -93,6 +94,8 @@ export function createApi(dependencies: Dependencies = {}) {
       }
       try { console.log(JSON.stringify({ event: 'wasla_scheduled_emails', ...(await runScheduledEmails(env, firebase, { fetch: dependencies.fetch })) })); }
       catch { console.error(JSON.stringify({ event: 'wasla_scheduled_emails_failed' })); }
+      try { console.log(JSON.stringify({ event: 'wasla_image_retention', ...(await runImageRetention(firebase)) })); }
+      catch { console.error(JSON.stringify({ event: 'wasla_image_retention_failed' })); }
     },
     async fetch(request: Request, env: Env): Promise<Response> {
       const requestId = crypto.randomUUID();

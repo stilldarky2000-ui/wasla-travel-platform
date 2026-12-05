@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'Υποβολή κριτικής & φωτογραφίας',
   'No published reviews for this trip yet': 'Δεν υπάρχουν ακόμα δημοσιευμένες κριτικές για αυτή την εκδρομή',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'Οι κριτικές και φωτογραφίες εμφανίζονται εδώ αφού ολοκληρωθεί η εκδρομή και εγκριθούν.',
+  'I accept the Terms & Conditions': 'Αποδέχομαι τους Όρους και Προϋποθέσεις',
+  'Read the terms': 'Διαβάστε τους όρους',
+  'Please accept the Terms & Conditions before booking.': 'Παρακαλούμε αποδεχτείτε τους Όρους και Προϋποθέσεις πριν κάνετε κράτηση.',
 };
 export default phrases;

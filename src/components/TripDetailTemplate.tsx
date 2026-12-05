@@ -108,6 +108,10 @@ export interface BookingRequest {
   createdAt: string;
 }
 
+const TERMS_LABEL_EN = 'I accept the Terms & Conditions';
+const TERMS_LINK_EN = 'Read the terms';
+const TERMS_ERROR_EN = 'Please accept the Terms & Conditions before booking.';
+
 export interface TripDetailTemplateProps {
   trip: Trip;
   initialDate?: string;
@@ -207,7 +211,8 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
   const [promoCode, setPromoCode] = useState('');
   const [guestName, setGuestName] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [bookingStep, setBookingStep] = useState(1);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -581,6 +586,10 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
 
   const handleConfirmTicket = async () => {
     if (!pendingTicketRequest || bookingSavingRef.current) return;
+    if (!termsAccepted) {
+      setError(tText({ en: TERMS_ERROR_EN, ar: 'يرجى الموافقة على الشروط والأحكام قبل الحجز.', de: 'Bitte akzeptieren Sie die Allgemeinen Geschäftsbedingungen, bevor Sie buchen.' }, lang));
+      return;
+    }
     if (!previewMode && !turnstileToken) {
       setError(tText({ en: 'Complete the security check before sending your request.', ar: 'أكمل التحقق الأمني قبل إرسال طلبك.', de: 'Bitte schließen Sie vor dem Senden die Sicherheitsprüfung ab.' }, lang));
       return;
@@ -1687,10 +1696,34 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                   <div className="space-y-2.5 pt-1">
                     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
                     {!previewMode && <TurnstileChallenge language={lang} resetKey={turnstileResetKey} onTokenChange={setTurnstileToken} />}
+                    <label className="flex items-start gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={termsAccepted}
+                        onChange={(e) => setTermsAccepted(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#EE5426]"
+                      />
+                      <span className="text-[12px] leading-relaxed text-[#334155]">
+                        {tText({ en: TERMS_LABEL_EN, ar: 'أوافق على الشروط والأحكام', de: 'Ich akzeptiere die Allgemeinen Geschäftsbedingungen' }, lang)}
+                        {onOpenPolicies && (
+                          <>
+                            {' '}
+                            <button
+                              type="button"
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpenPolicies(); }}
+                              className="font-semibold text-[#0F2233] underline decoration-[#EE5426] decoration-2 underline-offset-2 cursor-pointer"
+                            >
+                              {tText({ en: TERMS_LINK_EN, ar: 'اقرأ الشروط', de: 'Bedingungen lesen' }, lang)}
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    </label>
                     <button
                       type="button"
                       onClick={handleConfirmTicket}
-                      disabled={bookingSaving || (!previewMode && !turnstileToken)}
+                      disabled={bookingSaving || !termsAccepted || (!previewMode && !turnstileToken)}
                       aria-busy={bookingSaving}
                       className="min-h-[48px] w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] px-6 py-3 text-sm font-bold text-white shadow-md active:scale-[0.99] transition-all cursor-pointer"
                     >

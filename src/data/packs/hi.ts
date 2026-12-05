@@ -351,5 +351,8 @@ const phrases: Record<string, string> = {
   'Leave post-trip review & photo': 'यात्रा के बाद समीक्षा और फ़ोटो जोड़ें',
   'No published reviews for this trip yet': 'इस यात्रा के लिए अभी कोई प्रकाशित समीक्षा नहीं है',
   'Reviews and guest photos appear here once travelers complete their trip and the owner approves them.': 'यात्रियों द्वारा यात्रा पूरी करने और व्यवस्थापक की स्वीकृति के बाद समीक्षाएँ व फ़ोटो यहाँ दिखती हैं।',
+  'I accept the Terms & Conditions': 'मैं नियम और शर्तें स्वीकार करता/करती हूँ',
+  'Read the terms': 'शर्तें पढ़ें',
+  'Please accept the Terms & Conditions before booking.': 'बुकिंग से पहले कृपया नियम और शर्तें स्वीकार करें।',
 };
 export default phrases;

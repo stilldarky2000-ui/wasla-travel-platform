@@ -286,3 +286,22 @@ test('every lifecycle email renders, escapes guest text and keeps a readable con
     assert.match(m.text, /\+20 103 669 0363/);
   }
 });
+
+test('passport images are deleted 3 days after the trip date, never before, and bad dates are left alone', async () => {
+  const { runImageRetention } = await import('../src/imageRetention.ts');
+  const rows = [
+    ['old', '2026-11-01'], ['edge', '2026-12-01'], ['recent', '2026-12-02'], ['future', '2026-12-20'], ['nodate', ''],
+  ];
+  const commits: string[] = [];
+  const firebase = { firestoreRequest: async (suffix: string, init?: RequestInit) => {
+    if (suffix === ':runQuery') return Response.json(rows.map(([id, date]) => ({ document: { name: `projects/p/databases/(default)/documents/bookings/${id}`, fields: { date: { stringValue: date }, locationImageUrl: { stringValue: 'data:image/x' } } } })));
+    const body = JSON.parse(String(init?.body));
+    assert.deepEqual(body.writes[0].updateMask.fieldPaths, ['locationImageUrl']);
+    assert.equal(body.writes[0].update.fields.locationImageUrl.stringValue, '');
+    commits.push(body.writes[0].update.name.split('/').pop());
+    return Response.json({});
+  } };
+  const result = await runImageRetention(firebase, { now: () => Date.parse('2026-12-04T10:00:00Z') });
+  assert.deepEqual(commits, ['old', 'edge']);
+  assert.deepEqual(result, { imagesDeleted: 2, failed: 0 });
+});
