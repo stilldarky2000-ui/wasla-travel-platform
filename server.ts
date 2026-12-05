@@ -456,11 +456,11 @@ async function startServer() {
       .map((e) => e.trim())
       .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
     const ownerWhatsappDigits = String(
-      process.env.OWNER_WHATSAPP_TO || serverSiteSettings.whatsappNumber || '201129155520'
+      process.env.OWNER_WHATSAPP_TO || serverSiteSettings.whatsappNumber || '201036690363'
     ).replace(/\D/g, '');
     const ownerWhatsappDisplay =
       serverSiteSettings.whatsappDisplay ||
-      (ownerWhatsappDigits ? `+${ownerWhatsappDigits}` : '+20 112 915 5520');
+      (ownerWhatsappDigits ? `+${ownerWhatsappDigits}` : '+20 103 669 0363');
     const appUrl = (process.env.APP_URL || 'https://waslatravel.com').replace(/\/$/, '');
     const publicSupportEmail =
       serverSiteSettings.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(serverSiteSettings.email)

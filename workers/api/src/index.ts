@@ -1,4 +1,6 @@
 import { createFirebaseServices } from './firebase';
+import { LIFECYCLE_KINDS, runScheduledEmails, sendLifecycleEmail } from './lifecycleEmails';
+import type { LifecycleKind } from './emailTemplate';
 import { guestVoucher, privateRateKey, validBookingId, validVoucherToken, voucherToken } from './security';
 import { BookingError, createBookingService } from './bookings';
 import { dispatchBookingEmails } from './notifications';
@@ -22,6 +24,7 @@ export interface Env {
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   OWNER_ALERT_EMAIL?: string;
+  REVIEW_URL?: string;
   API_RATE_LIMITER: RateLimitBinding;
   BOOKING_RATE_LIMITER: RateLimitBinding;
 }
@@ -82,6 +85,15 @@ export function requireSameOrigin(request: Request, env: Env, required = false):
 export function createApi(dependencies: Dependencies = {}) {
   const serviceCache = new WeakMap<Env, FirebaseServices>();
   return {
+    async scheduled(_event: unknown, env: Env): Promise<void> {
+      let firebase = serviceCache.get(env);
+      if (!firebase) {
+        firebase = (dependencies.firebase || (value => createFirebaseServices(value, { bootstrapOwnerEmail: value.BOOTSTRAPPED_OWNER_EMAIL || '', fetch: dependencies.fetch })))(env);
+        serviceCache.set(env, firebase);
+      }
+      try { console.log(JSON.stringify({ event: 'wasla_scheduled_emails', ...(await runScheduledEmails(env, firebase, { fetch: dependencies.fetch })) })); }
+      catch { console.error(JSON.stringify({ event: 'wasla_scheduled_emails_failed' })); }
+    },
     async fetch(request: Request, env: Env): Promise<Response> {
       const requestId = crypto.randomUUID();
       try {
@@ -156,6 +168,15 @@ export function createApi(dependencies: Dependencies = {}) {
         if (request.method === 'POST' && url.pathname === '/api/vouchers/sync') {
           await staff();
           return json({ ok: true, source: 'firestore', synced: 0 }, 200, requestId);
+        }
+        const lifecycle = /^\/api\/bookings\/([A-Z0-9_-]{3,64})\/emails\/([a-z]+)$/i.exec(url.pathname);
+        if (request.method === 'POST' && lifecycle) {
+          await staff();
+          const kind = lifecycle[2].toLowerCase() as LifecycleKind;
+          if (!LIFECYCLE_KINDS.includes(kind)) throw new HttpError(404, 'NOT_FOUND');
+          const result = await sendLifecycleEmail(env, firebase, kind, lifecycle[1].toUpperCase(), { fetch: dependencies.fetch });
+          if (result === 'missing') throw new HttpError(404, 'NOT_FOUND');
+          return json({ ok: result === 'sent' || result === 'skipped', result }, 200, requestId);
         }
         const link = /^\/api\/vouchers\/([A-Z0-9_-]{3,64})\/link$/i.exec(url.pathname);
         if (request.method === 'POST' && link) {

@@ -506,7 +506,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
           tripStartTime: '08:30 AM',
           guestName: 'Test Owner Notification',
           guestCountry: 'Germany',
-          guestWhatsapp: targetWaDigits ? `+${targetWaDigits}` : '+201129155520',
+          guestWhatsapp: targetWaDigits ? `+${targetWaDigits}` : '+201036690363',
           guestEmail: targetEmail,
           hotel: 'Steigenberger ALDAU Beach Hotel',
           roomNumber: '412',
@@ -3727,7 +3727,7 @@ export const OwnerControl: React.FC<OwnerControlProps> = ({
                     dir="ltr"
                     value={whatsappInput}
                     onChange={(e) => setWhatsappInput(e.target.value)}
-                    placeholder="+20 112 915 5520"
+                    placeholder="+20 103 669 0363"
                     className="w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F2233] focus:border-[#EE5426] focus:outline-none font-mono tabular-nums"
                   />
                 </label>

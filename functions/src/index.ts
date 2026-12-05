@@ -78,11 +78,11 @@ export const onBookingConfirmed = onDocumentWritten(
       .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 
     const ownerWhatsappDigits = String(
-      process.env.OWNER_WHATSAPP_TO || publicSettings.whatsappNumber || '201129155520'
+      process.env.OWNER_WHATSAPP_TO || publicSettings.whatsappNumber || '201036690363'
     ).replace(/\D/g, '');
     const ownerWhatsappDisplay =
       publicSettings.whatsappDisplay ||
-      (ownerWhatsappDigits ? `+${ownerWhatsappDigits}` : '+20 112 915 5520');
+      (ownerWhatsappDigits ? `+${ownerWhatsappDigits}` : '+20 103 669 0363');
 
     const rawNotes = String(afterData.notes || '').slice(0, 800);
     const guideLangMatch = rawNotes.match(/(?:Guide & Email Language|Guide Language)\s*:\s*([^·\n]+)/i);

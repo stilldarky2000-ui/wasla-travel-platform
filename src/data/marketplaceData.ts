@@ -603,11 +603,17 @@ export function resolveBundledMediaUrl(
 
 export const SITE_CONFIG = {
   domain: 'waslatravel.com',
-  whatsappNumber: '+201129155520',
-  whatsappDisplay: '+20 112 915 5520',
+  whatsappNumber: '+201036690363',
+  whatsappDisplay: '+20 103 669 0363',
   email: 'booking@waslatravel.com',
   heroBackground: heroRedSeaVibrantImg,
 };
+
+// Footer social icons. To add another (e.g. a blog), add one line here and one entry in SOCIAL_ICONS in App.tsx.
+export const SOCIAL_LINKS: Array<{ id: string; url: string; label: { en: string; ar: string; de: string } }> = [
+  { id: 'facebook', url: 'https://www.facebook.com/profile.php?id=61596605604344', label: { en: 'Wasla Travel on Facebook', ar: 'وصلة ترافيل على فيسبوك', de: 'Wasla Travel auf Facebook' } },
+  { id: 'instagram', url: 'https://www.instagram.com/waslatravel', label: { en: 'Wasla Travel on Instagram', ar: 'وصلة ترافيل على انستجرام', de: 'Wasla Travel auf Instagram' } },
+];
 
 export const CATEGORIES: CategoryItem[] = [
   {

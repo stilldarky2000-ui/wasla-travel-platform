@@ -1,4 +1,5 @@
 import type { BookingFirebase } from './bookings';
+import { guestEmail, opsEmail } from './emailTemplate';
 
 type Data = Record<string, unknown>;
 export interface NotificationEnv {
@@ -44,14 +45,12 @@ export async function dispatchBookingEmails(env: NotificationEnv, firebase: Pick
       if (!env.RESEND_API_KEY || !sender || !validEmail((sender[1] || sender[2]).trim())
         || !to.length || !to.every(validEmail) || app.protocol !== 'https:') throw new Error('configuration');
       const link = `${app.origin}/?track=${encodeURIComponent(id)}#voucherToken=${encodeURIComponent(token)}`;
-      const text = log.audience === 'guest'
-        ? `Hello ${booking.guestName},\n\nWe saved your booking request ${id}. Status: Pending — operations will confirm availability.\nTrip: ${booking.tripTitle}\nDate: ${booking.date}\nTotal: EUR ${booking.grossEur}\n\nYour private voucher: ${link}\nKeep this link private.\n\nWasla Travel`
-        : `A new booking request needs review.\nReference: ${id}\nGuest: ${booking.guestName}\nEmail: ${booking.guestEmail}\nTrip: ${booking.tripTitle}\nDate: ${booking.date}\nHotel: ${booking.hotel}\nTotal: EUR ${booking.grossEur}\n\nOpen the Operations Desk on ${app.origin} and confirm availability.\nUse email_logs for manual follow-up if a message fails.`;
+      const message = (log.audience === 'guest' ? guestEmail : opsEmail)(booking, { origin: app.origin, voucherUrl: link });
       errorCode = 'EMAIL_PROVIDER_UNAVAILABLE';
       const response = await request('https://api.resend.com/emails', {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': String(log.id) },
-        body: JSON.stringify({ from, to, subject: log.subject, text }),
+        body: JSON.stringify({ from, to, subject: log.subject, html: message.html, text: message.text }),
       });
       if (!response.ok) throw new Error('provider');
       const result: unknown = await response.json();

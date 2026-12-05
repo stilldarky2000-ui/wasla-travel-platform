@@ -12,6 +12,9 @@ import {
   Headphones,
   Heart,
   LayoutDashboard,
+  Facebook,
+  Globe,
+  Instagram,
   Lock,
   Loader2,
   LogOut,
@@ -107,6 +110,7 @@ import {
   normalizeSearchDateRange,
   resolveBundledMediaUrl,
   tText,
+  SOCIAL_LINKS,
 } from './data/marketplaceData';
 import {
   ComplaintCase,
@@ -128,6 +132,8 @@ import {
 } from './lib/alerts';
 
 type WorkspaceRole = 'storefront' | 'operations' | 'supplier' | 'owner';
+
+const SOCIAL_ICONS: Record<string, typeof Facebook> = { facebook: Facebook, instagram: Instagram };
 
 export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceRole>('storefront');
@@ -2553,6 +2559,16 @@ export default function App() {
                       <Mail className="h-4 w-4" aria-hidden="true" />
                     </a>
                     <a
+                      href={`https://wa.me/${publicSettings.whatsappNumber.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={tText({ en: 'Chat on WhatsApp', ar: 'تواصل على واتساب', de: 'Per WhatsApp schreiben' }, lang)}
+                      title={tText({ en: 'Chat on WhatsApp', ar: 'تواصل على واتساب', de: 'Per WhatsApp schreiben' }, lang)}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-white/8 text-white hover:bg-white/15 hover:border-white/35 transition-colors"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                    <a
                       href={`tel:+${publicSettings.whatsappNumber.replace(/\D/g, '')}`}
                       aria-label={tText({ en: 'Call us', ar: 'اتصل بنا', de: 'Rufen Sie uns an' }, lang)}
                       title={tText({ en: 'Call us', ar: 'اتصل بنا', de: 'Rufen Sie uns an' }, lang)}
@@ -2560,6 +2576,22 @@ export default function App() {
                     >
                       <Phone className="h-4 w-4" aria-hidden="true" />
                     </a>
+                    {SOCIAL_LINKS.map((social) => {
+                      const SocialIcon = SOCIAL_ICONS[social.id] || Globe;
+                      return (
+                        <a
+                          key={social.id}
+                          href={social.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={tText(social.label, lang)}
+                          title={tText(social.label, lang)}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/20 bg-white/8 text-white hover:bg-white/15 hover:border-white/35 transition-colors"
+                        >
+                          <SocialIcon className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      );
+                    })}
                   </div>
                 </div>
 

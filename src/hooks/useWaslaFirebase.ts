@@ -2470,6 +2470,12 @@ export function useWaslaFirebase(options: UseWaslaFirebaseOptions = {}) {
 
         await batch.commit();
 
+        // Guest email on the status change. Best effort: the booking is already saved, and the Worker sends each email only once per booking.
+        const emailKind = patch.status === 'Confirmed' ? 'confirmed' : patch.status === 'Cancelled' ? 'cancelled' : '';
+        if (emailKind && existingBooking?.status !== patch.status) {
+          void authFetch(`/api/bookings/${encodeURIComponent(id)}/emails/${emailKind}`, { method: 'POST' }).catch(() => {});
+        }
+
         if (patch.status !== undefined) {
           const nextVerified = patch.status === 'Completed';
           setReceiptStatusByBookingId((prev) => ({ ...prev, [id]: patch.status as string }));

@@ -882,7 +882,7 @@ export async function downloadWaslaVoucherImage(
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 20px "Plus Jakarta Sans", "Cairo", sans-serif';
   ctx.fillText(
-    `WhatsApp: +20 112 915 5520  ·  Email: booking@waslatravel.com  ·  ${SITE_CONFIG.domain || 'waslatravel.com'}`,
+    `WhatsApp: ${SITE_CONFIG.whatsappDisplay}  ·  Email: booking@waslatravel.com  ·  ${SITE_CONFIG.domain || 'waslatravel.com'}`,
     pad + 36,
     footerY + 86
   );
@@ -1052,7 +1052,7 @@ export function printWaslaBoardingVoucher(
           <div>
             <div class="wasla-voucher-footer-title" style="font-weight:800;color:#FDBA74;font-size:10.5px;">${escapeHtml(copy.supportFooterTitle)}</div>
             <div class="wasla-voucher-footer-contacts" style="color:#E2E8F0;margin-top:2px;">
-              WhatsApp: <strong style="color:#FFFFFF;">+20 112 915 5520</strong> · Email: <strong style="color:#FFFFFF;">booking@waslatravel.com</strong> · <strong style="color:#FFFFFF;">${escapeHtml(SITE_CONFIG.domain || 'waslatravel.com')}</strong>
+              WhatsApp: <strong style="color:#FFFFFF;">${escapeHtml(SITE_CONFIG.whatsappDisplay)}</strong> · Email: <strong style="color:#FFFFFF;">booking@waslatravel.com</strong> · <strong style="color:#FFFFFF;">${escapeHtml(SITE_CONFIG.domain || 'waslatravel.com')}</strong>
             </div>
           </div>
           <div class="wasla-voucher-footer-stamp" style="text-align:end;color:#CBD5E1;font-size:9.5px;">

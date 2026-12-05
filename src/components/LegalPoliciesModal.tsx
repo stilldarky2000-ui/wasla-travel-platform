@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { Lang } from '../data/i18n';
 import { SITE_CONFIG, tText } from '../data/marketplaceData';
-import { formatWhatsAppDisplay, normalizeWhatsAppDigits } from '../lib/whatsapp';
+import { normalizeWhatsAppDigits } from '../lib/whatsapp';
 import { WaslaBrandMark } from './WaslaBrandMark';
 
 export type LegalPolicyTab = 'terms' | 'payment' | 'privacy' | 'permits';
@@ -54,7 +54,6 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
   if (!open) return null;
 
   const digits = normalizeWhatsAppDigits(whatsappNumber);
-  const waDisplay = formatWhatsAppDisplay(whatsappNumber);
 
   const tabs: { id: LegalPolicyTab; label: string; icon: React.ReactNode }[] = [
     {
@@ -431,10 +430,11 @@ export const LegalPoliciesModal: React.FC<LegalPoliciesModalProps> = ({
               href={`https://wa.me/${digits}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-[#15803D] font-medium tabular-nums"
+              aria-label={tText({ en: 'Chat with us on WhatsApp', ar: 'تواصل معنا على واتساب', de: 'Per WhatsApp schreiben' }, lang)}
+              title={tText({ en: 'WhatsApp', ar: 'واتساب', de: 'WhatsApp' }, lang)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F0FDF4]"
             >
-              <MessageCircle className="h-3.5 w-3.5 text-[#16A34A]" />
-              <span>{waDisplay}</span>
+              <MessageCircle className="h-5 w-5 text-[#16A34A]" aria-hidden="true" />
             </a>
           </div>
           <button

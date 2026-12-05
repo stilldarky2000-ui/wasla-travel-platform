@@ -2,12 +2,12 @@ import { PAYMENT_SUMMARY_COPY } from '../data/bookingPolicyCopy';
 import { Lang } from '../data/i18n';
 
 export function normalizeWhatsAppDigits(raw: string): string {
-  return raw.replace(/\D/g, '') || '201129155520';
+  return raw.replace(/\D/g, '') || '201036690363';
 }
 
 export function formatWhatsAppDisplay(raw: string): string {
   const digits = normalizeWhatsAppDigits(raw);
-  if (digits === '201129155520') return '+20 112 915 5520';
+  if (digits === '201036690363') return '+20 103 669 0363';
   return raw.startsWith('+') ? raw : `+${digits}`;
 }
 
@@ -491,7 +491,7 @@ export function buildLocalizedPickupConfirmationEmail(params: {
   const pickupDisplay =
     !params.pickupTime || params.pickupTime === 'TBD' ? c.tbdText : params.pickupTime;
   const supportEmail = params.supportEmail?.trim() || 'booking@waslatravel.com';
-  const waDisplay = params.whatsappDisplay?.trim() || '+20 112 915 5520';
+  const waDisplay = params.whatsappDisplay?.trim() || '+20 103 669 0363';
 
   const cleanedNotes = String(params.notes || '')
     .split('·')

@@ -2028,7 +2028,7 @@ export const TripDetailTemplate: React.FC<TripDetailTemplateProps> = ({
                     )}
 
                     {(() => {
-                      const waDigits = whatsappNumber.replace(/\D/g, '') || '201129155520';
+                      const waDigits = whatsappNumber.replace(/\D/g, '') || '201036690363';
                       const waGreeting =
                         lang === 'ar'
                           ? `أهلاً وصلة ترافيل! قمت بحجز "${confirmedRequest.tripTitle}" (رقم الحجز: ${confirmedRequest.id}) ليوم ${confirmedRequest.date}. أوافق على استلام موعد البيك أب وتفاصيل الرحلة هنا على واتساب.`

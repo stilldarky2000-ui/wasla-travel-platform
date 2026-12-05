@@ -197,3 +197,63 @@ for (const auditFailure of ['network', 'status'] as const) {
     }
   });
 }
+
+import { lifecycleEmail } from '../src/emailTemplate.ts';
+import { cairoDate, runScheduledEmails, sendLifecycleEmail } from '../src/lifecycleEmails.ts';
+import { voucherToken } from '../src/security.ts';
+
+const lifeEnv = { ...env, VOUCHER_LINK_SECRET: 'x'.repeat(40) };
+function lifeFixture(status: string, logs: Record<string, Data> = {}, fetchOk = true) {
+  const sent: Call[] = [];
+  const stored: Record<string, Data> = { ['bookings/' + booking.id]: { ...booking, status, tripId: 'orange-bay-small-group', category: 'sea', pickupTime: '07:30' }, ...logs };
+  const firebase = {
+    async getDocument(path: string) { return stored[path] || null; },
+    async firestoreRequest(suffix: string, init?: RequestInit) {
+      if (suffix === ':commit') { for (const w of JSON.parse(String(init?.body)).writes) stored[w.update.name.split('/documents/')[1]] = decodeFirestoreFields(w.update.fields); return Response.json({}); }
+      return Response.json([{ document: { name: `x/documents/bookings/${booking.id}` } }]);
+    },
+  };
+  const request: typeof fetch = async (url, init) => { sent.push({ url: String(url), init: init || {}, body: JSON.parse(String(init?.body)) }); return fetchOk ? Response.json({ id: 'ok-1' }) : new Response('no', { status: 500 }); };
+  return { sent, stored, firebase, request };
+}
+
+test('confirmed email goes out once, only for a confirmed booking, with the voucher link and no hidden token leak in logs', async () => {
+  const f = lifeFixture('Confirmed');
+  assert.equal(await sendLifecycleEmail(lifeEnv, f.firebase, 'confirmed', booking.id, { fetch: f.request, now: () => time }), 'sent');
+  assert.equal(f.sent.length, 1);
+  const body = f.sent[0].body as { html: string; text: string; to: string[]; subject: string };
+  assert.deepEqual(body.to, [booking.guestEmail]);
+  assert.match(body.html, /confirmed/i);
+  assert.match(body.html, /\+20 103 669 0363/);
+  assert.match(body.text, /voucherToken=/);
+  assert.match(body.html, /staging\.example\.invalid\/email\/hero\/orange-bay-small-group\.jpg/);
+  assert.equal(JSON.stringify(f.stored[`email_logs/${booking.id}-confirmed`]).includes(await voucherToken(booking.id, lifeEnv.VOUCHER_LINK_SECRET)), false);
+  assert.equal(await sendLifecycleEmail(lifeEnv, f.firebase, 'confirmed', booking.id, { fetch: f.request, now: () => time }), 'skipped');
+  assert.equal(f.sent.length, 1);
+});
+test('lifecycle emails refuse the wrong booking status', async () => {
+  for (const [kind, status] of [['confirmed', 'Pending'], ['reminder', 'Cancelled'], ['cancelled', 'Confirmed'], ['followup', 'Refunded']] as const) {
+    const f = lifeFixture(status);
+    assert.equal(await sendLifecycleEmail(lifeEnv, f.firebase, kind, booking.id, { fetch: f.request }), 'ineligible');
+    assert.equal(f.sent.length, 0);
+  }
+});
+test('a failed send is logged for retry and not reported as sent', async () => {
+  const f = lifeFixture('Confirmed', {}, false);
+  assert.equal(await sendLifecycleEmail(lifeEnv, f.firebase, 'reminder', booking.id, { fetch: f.request, now: () => time }), 'failed');
+  assert.equal(f.stored[`email_logs/${booking.id}-reminder`].manualFollowUp, true);
+});
+test('daily job sends reminder and follow-up for matching dates', async () => {
+  const f = lifeFixture('Confirmed');
+  const result = await runScheduledEmails(lifeEnv, f.firebase, { fetch: f.request, now: () => time });
+  assert.deepEqual(result, { reminderSent: 1, followupSent: 1, failed: 0 });
+  assert.equal(cairoDate(Date.parse('2026-12-04T23:30:00Z'), 0), '2026-12-05');
+});
+test('every lifecycle email renders, escapes guest text and keeps a readable contact number', () => {
+  for (const kind of ['confirmed', 'reminder', 'followup', 'cancelled'] as const) {
+    const m = lifecycleEmail(kind, { ...booking, guestName: '<b>Eve</b>', tripId: 'nope', category: 'desert' }, { origin: 'https://x.example' });
+    assert.equal(m.html.includes('<b>Eve</b>'), false);
+    assert.equal(/<script/i.test(m.html), false);
+    assert.match(m.text, /\+20 103 669 0363/);
+  }
+});

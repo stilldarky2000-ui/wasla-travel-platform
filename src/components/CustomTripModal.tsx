@@ -262,7 +262,7 @@ export const CustomTripModal: React.FC<CustomTripModalProps> = ({
                 </p>
               </div>
               {(() => {
-                const waDigits = whatsappNumber.replace(/\D/g, '') || '201129155520';
+                const waDigits = whatsappNumber.replace(/\D/g, '') || '201036690363';
                 const waGreeting =
                   lang === 'ar'
                     ? `أهلاً وصلة ترافيل! أرسلت طلب رحلة مخصصة إلى ${destination} (رقم الطلب: ${createdRef}) ليوم ${date}. أوافق على استلام عرض السعر والتفاصيل هنا على واتساب.`

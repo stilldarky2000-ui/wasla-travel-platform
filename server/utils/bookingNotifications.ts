@@ -296,7 +296,7 @@ export async function dispatchBookingNotifications(
       : 'booking@waslatravel.com';
   const ownerWaDigits = recipients.ownerWhatsappDigits.replace(/\D/g, '');
   const ownerWaDisplay =
-    recipients.ownerWhatsappDisplay || (ownerWaDigits ? `+${ownerWaDigits}` : '+20 112 915 5520');
+    recipients.ownerWhatsappDisplay || (ownerWaDigits ? `+${ownerWaDigits}` : '+20 103 669 0363');
   const appUrl = (recipients.appUrl || 'https://waslatravel.com').replace(/\/$/, '');
 
   const guestEmail = String(payload.guestEmail || '').trim();

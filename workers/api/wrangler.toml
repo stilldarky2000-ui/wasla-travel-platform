@@ -13,6 +13,10 @@ routes = [
   { pattern = "staging.waslatravel.com/api/*", zone_name = "waslatravel.com" },
   { pattern = "staging.waslatravel.com/api", zone_name = "waslatravel.com" }
 ]
+# Daily at 06:00 UTC (08:00 Cairo in winter, 09:00 in summer): trip reminders and thank-you emails.
+[triggers]
+crons = ["0 6 * * *"]
+
 [vars]
 ENVIRONMENT = "staging"
 APP_URL = "https://staging.waslatravel.com"
@@ -24,6 +28,7 @@ RESEND_FROM_EMAIL = "booking@waslatravel.com"
 OWNER_ALERT_EMAIL = "waslatravel@gmail.com"
 
 # GOOGLE_MAPS_PLATFORM_KEY is an optional browser key; configure hostname/API restrictions before enabling Maps.
+# Optional: REVIEW_URL (a Google Business review link) adds a review button to the follow-up email.
 # Secrets: FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, VOUCHER_LINK_SECRET,
 # TURNSTILE_SECRET_KEY, RESEND_API_KEY. Public settings are not credentials.
 [[ratelimits]]
