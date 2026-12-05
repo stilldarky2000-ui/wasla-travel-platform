@@ -7,9 +7,21 @@ import {
   getFirestore,
   initializeFirestore,
 } from 'firebase/firestore';
+import appletFirebaseConfig from '../../firebase-applet-config.json';
 import { loadFirebaseConfig } from './firebaseConfig';
 
-const firebaseConfig = loadFirebaseConfig(import.meta.env);
+const env = import.meta.env as Record<string, string | undefined>;
+const hasViteFirebaseEnv = Boolean(
+  env.VITE_FIREBASE_PROJECT_ID ||
+    env.VITE_FIREBASE_APP_ID ||
+    env.VITE_FIREBASE_API_KEY ||
+    env.VITE_FIREBASE_AUTH_DOMAIN ||
+    env.VITE_FIRESTORE_DATABASE_ID
+);
+
+const firebaseConfig = hasViteFirebaseEnv
+  ? loadFirebaseConfig(env)
+  : appletFirebaseConfig;
 
 const app = initializeApp(firebaseConfig);
 try {
