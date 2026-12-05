@@ -137,7 +137,7 @@ const cashBlock = () => `<tr><td style="padding:14px 24px 0;"><table role="prese
 function bringList(b: Data): string[] {
   const category = str(b.category).toLowerCase(), marsa = str(b.destination) === 'Marsa Alam';
   const items: string[] = [];
-  if (marsa || category === 'historical') items.push('Your passport or ID card. It is needed for permits and checkpoints.');
+  if (marsa) items.push('Your passport. It is needed for the area permit. We only need to see it. Please do not send us a photo of it.');
   if (category === 'sea') items.push('Swimwear, a towel, sun cream and sunglasses.', 'A light jacket for the boat ride back.');
   else if (category === 'desert') items.push('Closed shoes, a scarf or shemagh against dust, and sun protection.', 'A warm layer for the evening.');
   else if (category === 'horse') items.push('Long trousers and closed shoes. A hat or cap.');
