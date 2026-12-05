@@ -1713,13 +1713,6 @@ export default function App() {
                     className="wasla-hero-img h-full w-full object-cover"
                     style={publicSettings.heroImageUrl ? heroFocalStyle : dailyHeroFocalStyle}
                   />
-                  {!publicSettings.heroImageUrl && (
-                    // Darkens the text side so the white headline and the orange line stay readable on bright photos (sand, sky, sea).
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(15,34,51,0.55),rgba(15,34,51,0.45))] lg:bg-[linear-gradient(90deg,rgba(15,34,51,0.78)_0%,rgba(15,34,51,0.5)_45%,rgba(15,34,51,0.08)_100%)]"
-                    />
-                  )}
                 </div>
 
                 <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6 pt-7 sm:pt-16 lg:pt-20 pb-6 sm:pb-10 lg:pb-28 space-y-[18px] sm:space-y-8">
