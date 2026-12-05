@@ -1717,13 +1717,13 @@ export default function App() {
 
                 <div className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-6 pt-7 sm:pt-16 lg:pt-20 pb-6 sm:pb-10 lg:pb-28 space-y-[18px] sm:space-y-8">
                   <div className="hero-enter">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/85">{t.heroEyebrow}</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/85 [text-shadow:0_1px_2px_rgba(15,34,51,0.4)]">{t.heroEyebrow}</p>
                   </div>
 
                   <div className="max-w-[640px] space-y-4 hero-enter">
                     <h1
                       id="hero-title"
-                      className="font-hero-standard text-[clamp(1.7rem,7.2vw,3.25rem)] leading-[1.08] font-bold tracking-[-0.02em] text-white text-balance"
+                      className="font-hero-standard text-[clamp(1.7rem,7.2vw,3.25rem)] leading-[1.08] font-bold tracking-[-0.02em] text-white text-balance [text-shadow:0_1px_2px_rgba(15,34,51,0.35),0_2px_10px_rgba(15,34,51,0.3)]"
                     >
                       {customHeroCaption ? (
                         customHeroCaption
@@ -1757,7 +1757,7 @@ export default function App() {
                         </>
                       )}
                     </h1>
-                    <p className="font-hero-standard text-[15px] sm:text-base leading-relaxed text-white/90">
+                    <p className="font-hero-standard text-[15px] sm:text-base leading-relaxed text-white/90 [text-shadow:0_1px_2px_rgba(15,34,51,0.4)]">
                       {customHeroSubtitle ? (
                         customHeroSubtitle
                       ) : (
