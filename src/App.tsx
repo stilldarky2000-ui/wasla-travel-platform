@@ -1703,6 +1703,8 @@ export default function App() {
                     loading="eager"
                     fetchPriority="high"
                     decoding="async"
+                    srcSet={publicSettings.heroImageUrl ? undefined : `${dailyHero.src} ${dailyHero.w}w`}
+                    sizes={publicSettings.heroImageUrl ? undefined : '100vw'}
                     onError={(e) => {
                       if (!e.currentTarget.src.endsWith(SITE_CONFIG.heroBackground)) {
                         e.currentTarget.src = SITE_CONFIG.heroBackground;
